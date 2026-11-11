@@ -37,7 +37,7 @@ class _FakePromptFactory:
 
 
 class _FakeLlm:
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, method=None):
         return object()
 
 

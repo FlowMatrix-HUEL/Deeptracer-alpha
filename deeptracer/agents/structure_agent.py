@@ -6,7 +6,9 @@ from deeptracer.agents.schemas import StructureAgentResult
 from deeptracer.agents.utils import (
     JSON_OUTPUT_INSTRUCTION,
     agent_fallback,
+    build_structured_chain,
     invoke_structured_or_fallback,
+    schema_instruction,
     to_json_text,
 )
 from deeptracer.modeling.llm import get_chat_model
@@ -31,7 +33,7 @@ def run_structure_agent(code: str, local_analysis: dict) -> dict:
                 "You explain Python code structure for beginners. "
                 "Stay concise, grounded in the supplied AST summary, and avoid discussing "
                 "performance or memory. "
-                f"{JSON_OUTPUT_INSTRUCTION}",
+                f"{JSON_OUTPUT_INSTRUCTION}\n{schema_instruction(StructureAgentResult)}",
             ),
             (
                 "human",
@@ -41,7 +43,7 @@ def run_structure_agent(code: str, local_analysis: dict) -> dict:
             ),
         ]
     )
-    chain = prompt | llm.with_structured_output(StructureAgentResult)
+    chain = prompt | build_structured_chain(llm, StructureAgentResult)
     return invoke_structured_or_fallback(
         chain,
         {"code": code, "ast_view": to_json_text(ast_view)},

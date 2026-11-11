@@ -6,7 +6,9 @@ from deeptracer.agents.schemas import RefactorAgentResult
 from deeptracer.agents.utils import (
     JSON_OUTPUT_INSTRUCTION,
     agent_fallback,
+    build_structured_chain,
     invoke_structured_or_fallback,
+    schema_instruction,
     to_json_text,
 )
 from deeptracer.modeling.llm import get_chat_model
@@ -30,7 +32,7 @@ def run_refactor_agent(code: str, local_analysis: dict, structure: dict, perform
                 "When building on a local suggestion, copy its exact id to "
                 "based_on_suggestion_id and use only code-anchor ids supplied in the draft. "
                 "Never invent an anchor id. "
-                f"{JSON_OUTPUT_INSTRUCTION}",
+                f"{JSON_OUTPUT_INSTRUCTION}\n{schema_instruction(RefactorAgentResult)}",
             ),
             (
                 "human",
@@ -40,7 +42,7 @@ def run_refactor_agent(code: str, local_analysis: dict, structure: dict, perform
             ),
         ]
     )
-    chain = prompt | llm.with_structured_output(RefactorAgentResult)
+    chain = prompt | build_structured_chain(llm, RefactorAgentResult)
     return invoke_structured_or_fallback(
         chain,
         {

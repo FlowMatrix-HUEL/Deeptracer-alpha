@@ -6,7 +6,9 @@ from deeptracer.agents.schemas import TeachingAgentResult
 from deeptracer.agents.utils import (
     JSON_OUTPUT_INSTRUCTION,
     agent_fallback,
+    build_structured_chain,
     invoke_structured_or_fallback,
+    schema_instruction,
     to_json_text,
 )
 from deeptracer.modeling.llm import get_chat_model
@@ -30,7 +32,7 @@ def run_teaching_agent(code: str, structure: dict, performance: dict, memory: di
                 "system",
                 "You translate Python analysis results into beginner-friendly guidance. "
                 "Be concise, plainspoken, and direct. "
-                f"{JSON_OUTPUT_INSTRUCTION}",
+                f"{JSON_OUTPUT_INSTRUCTION}\n{schema_instruction(TeachingAgentResult)}",
             ),
             (
                 "human",
@@ -40,7 +42,7 @@ def run_teaching_agent(code: str, structure: dict, performance: dict, memory: di
             ),
         ]
     )
-    chain = prompt | llm.with_structured_output(TeachingAgentResult)
+    chain = prompt | build_structured_chain(llm, TeachingAgentResult)
     return invoke_structured_or_fallback(
         chain,
         {

@@ -126,13 +126,20 @@ def _build_runtime_banner(runtime_meta: dict[str, Any]) -> dict[str, Any]:
             "teaching": "教学 Agent",
         }
         names = "、".join(agent_names.get(agent, agent) for agent in fallback_agents)
+        body = (
+            f"已配置 {provider}/{model}，但 {names} 没有返回有效的模型结果。"
+            "页面中的相应内容来自本地分析，不会伪装成模型结论。"
+        )
+        llm_error = runtime_meta.get("llmError")
+        if llm_error:
+            body += f" 模型客户端初始化失败：{str(llm_error)[:300]}"
         return {
             "title": (
                 "模型调用未成功，已自动使用本地回退"
                 if model_count == 0
                 else "模型部分不可用，已自动使用本地回退"
             ),
-            "body": f"已配置 {provider}/{model}，但 {names} 没有返回有效的模型结果。页面中的相应内容来自本地分析，不会伪装成模型结论。",
+            "body": body,
             "mode": "agents-partial",
         }
     return {
