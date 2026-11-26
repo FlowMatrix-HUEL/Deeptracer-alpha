@@ -513,7 +513,7 @@ def _build_perf_tab(
         "cards": [
             {"label": "执行耗时", "value": f"{runtime['duration_ms']:.1f} ms"},
             {"label": "热点函数", "value": hottest},
-            {"label": "可见样本", "value": str(len(runtime["profile_rows"]))},
+            {"label": "可见样本", "value": str(runtime.get("pyinstrument_sample_count", 0))},
         ],
         "bars": bars,
         "hotspots": hotspots,

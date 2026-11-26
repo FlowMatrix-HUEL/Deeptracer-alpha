@@ -2,33 +2,33 @@ from pydantic import BaseModel, Field
 
 
 class StructureAgentResult(BaseModel):
-    summary: str = Field(description="One-paragraph structural summary.")
-    focus_function: str = Field(description="The function a learner should inspect first.")
-    points: list[str] = Field(description="Three concise structure insights.")
+    summary: str = Field(description="用简体中文写一段结构摘要。")
+    focus_function: str = Field(description="学习者应优先阅读的函数名（保持代码中的原始标识符）。")
+    points: list[str] = Field(description="用简体中文写三条简洁的结构要点。")
 
 
 class PerformanceAgentResult(BaseModel):
-    summary: str = Field(description="Short performance explanation.")
-    hottest_function: str = Field(description="Most relevant hotspot.")
-    points: list[str] = Field(description="Three concise performance insights.")
+    summary: str = Field(description="用简体中文写一段简短的性能说明。")
+    hottest_function: str = Field(description="最相关的热点函数名（保持代码中的原始标识符）。")
+    points: list[str] = Field(description="用简体中文写三条简洁的性能要点。")
 
 
 class MemoryAgentResult(BaseModel):
-    summary: str = Field(description="Short memory explanation.")
-    focus_area: str = Field(description="Most relevant memory hotspot.")
-    points: list[str] = Field(description="Three concise memory insights.")
+    summary: str = Field(description="用简体中文写一段简短的内存说明。")
+    focus_area: str = Field(description="最相关的内存热点位置，用简体中文描述。")
+    points: list[str] = Field(description="用简体中文写三条简洁的内存要点。")
 
 
 class SuggestionItem(BaseModel):
     id: str = Field(description="Stable suggestion id in kebab-case.")
-    title: str = Field(description="Short user-facing title.")
-    priority: str = Field(description="Priority label.")
-    confidence: str = Field(description="Confidence label.")
-    impact: str = Field(description="Expected impact.")
-    risk: str = Field(description="Risk label.")
+    title: str = Field(description="用简体中文写的简短标题。")
+    priority: str = Field(description="用简体中文写的优先级标签，沿用本地建议里的中文标签。")
+    confidence: str = Field(description="用简体中文写的置信度标签。")
+    impact: str = Field(description="用简体中文写的预期影响。")
+    risk: str = Field(description="用简体中文写的风险标签。")
     file: str = Field(description="Display file label.")
-    note: str = Field(description="One-line note shown in the list.")
-    explanation: str = Field(description="Longer explanation for the detail panel.")
+    note: str = Field(description="用简体中文写的一行说明。")
+    explanation: str = Field(description="用简体中文写的详细解释。")
     diff: list[list] = Field(description="Diff preview rows as [line, marker, text, kind].")
     based_on_suggestion_id: str = Field(
         default="",
@@ -45,6 +45,6 @@ class RefactorAgentResult(BaseModel):
 
 
 class TeachingAgentResult(BaseModel):
-    overview: str = Field(description="Beginner-friendly overall explanation.")
-    beginner_tip: str = Field(description="Practical tip for a beginner.")
-    next_step: str = Field(description="Best next action for the user.")
+    overview: str = Field(description="用简体中文写给初学者的整体说明。")
+    beginner_tip: str = Field(description="用简体中文写给初学者的实用提示。")
+    next_step: str = Field(description="用简体中文写的最合适的下一步操作。")

@@ -107,6 +107,7 @@ def test_structured_output_prompts_include_json(monkeypatch: pytest.MonkeyPatch,
     assert prompt_factory.messages is not None
     rendered = " ".join(content for _, content in prompt_factory.messages).lower()
     assert "json" in rendered
+    assert "简体中文" in rendered
 
 
 def test_structured_agent_failure_is_marked_as_fallback():

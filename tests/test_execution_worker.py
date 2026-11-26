@@ -22,6 +22,30 @@ def test_user_code_runs_in_an_isolated_process():
     assert "pyinstrument" in payload["visualizations"]["performance"].lower()
 
 
+def test_performance_hotspots_are_collected_from_the_pyinstrument_session():
+    payload = analyze_python_input(
+        source_code=(
+            "def leaf(value):\n"
+            "    return value + 1\n"
+            "\n"
+            "def work(count):\n"
+            "    total = 0\n"
+            "    for index in range(count):\n"
+            "        total += leaf(index)\n"
+            "    return total\n"
+            "\n"
+            "print(work(300000))\n"
+        ),
+        display_name="hotspots.py",
+    )
+
+    assert payload["meta"]["pyinstrumentSamples"] > 0
+    hotspots = payload["analysisMap"]["performance"]["hotspots"]
+    assert hotspots
+    assert hotspots[0]["label"] in {"work", "leaf"}
+    assert hotspots[0]["totalMs"] > 0
+
+
 def test_infinite_loop_is_terminated_by_execution_timeout(monkeypatch):
     monkeypatch.setenv("DEEPTRACER_EXECUTION_TIMEOUT_SECONDS", "0.2")
 

@@ -61,7 +61,7 @@ DEEPTRACER_AGENTS_ENABLED=false
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `DEEPTRACER_EXECUTION_TIMEOUT_SECONDS` | `5` | 分析与 PyInstrument 执行 |
-| `DEEPTRACER_PYINSTRUMENT_INTERVAL_SECONDS` | 自动（200µs/500µs） | PyInstrument 采样间隔；无导入代码 200µs，有导入代码 500µs |
+| `DEEPTRACER_PYINSTRUMENT_INTERVAL_SECONDS` | 自动（20µs/200µs/500µs） | PyInstrument 采样间隔；代码不超过 800 个 AST 节点时用 20µs 以保证短代码也有样本，其余无导入 200µs、有导入 500µs |
 | `DEEPTRACER_PYINSTRUMENT_MAX_SAMPLES` | `2000` | 火焰图渲染前的最大样本数 |
 | `DEEPTRACER_TUTOR_TIMEOUT_SECONDS` | `8` | Python Tutor |
 | `DEEPTRACER_TRACER_TIMEOUT_SECONDS` | `8` | Tracer 调用追踪 |
