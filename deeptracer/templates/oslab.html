@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OSLab · 408 操作系统调试模拟器</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='oslab.css') }}?v={{ asset_version }}">
+</head>
+<body>
+  <div class="os-app" id="app">
+    <header class="os-topbar">
+      <a class="os-back" href="/" title="返回 DeepTracer">← DEEPTRACER</a>
+      <div class="os-brand">
+        <span class="os-brand__mark">OS</span>
+        <span class="os-brand__name">OSLab</span>
+        <span class="os-brand__sub">408 操作系统调试模拟器</span>
+      </div>
+      <div class="os-statuschips" aria-label="系统状态">
+        <span class="os-chip"><b>t</b><span id="hdrTime">0</span></span>
+        <span class="os-chip"><b>调度</b><span id="hdrSched">RR</span></span>
+        <span class="os-chip"><b>内存</b><span id="hdrMem">paging</span></span>
+        <span class="os-chip"><b>银行家</b><span id="hdrBanker">off</span></span>
+        <span class="os-chip os-chip--state" id="hdrStatus">内核就绪</span>
+      </div>
+      <div class="os-topbar__actions">
+        <button class="os-iconbtn is-active" id="leftToggle" type="button" title="切换文件树" aria-pressed="true">文件</button>
+        <button class="os-iconbtn is-active" id="bottomToggle" type="button" title="切换终端面板" aria-pressed="true">终端</button>
+        <button class="os-iconbtn is-active" id="rightToggle" type="button" title="切换控制/统计侧栏" aria-pressed="true">控制</button>
+      </div>
+    </header>
+
+    <div class="os-workspace" id="workspace">
+      <!-- VS Code 式左侧资源管理器 -->
+      <aside class="os-sidebar os-sidebar--left" id="leftSidebar">
+        <div class="os-sidebar__head">
+          <h2>资源管理器</h2>
+          <span id="fsMeta">-</span>
+        </div>
+        <div class="os-explorer" id="fsTree" role="tree"></div>
+        <div class="os-explorer__foot">
+          <span id="diskUsage">-</span>
+        </div>
+      </aside>
+
+      <section class="os-main" id="mainPane">
+        <!-- 紧凑 CPU 方块 + 连续寄存器阵列 -->
+        <div class="os-cpubar" id="cpuBar" title="点击查看 CPU / PSW / 中断详情">
+          <div class="os-cpu-block">
+            <div class="os-cpu-block__pid" id="cpuPid">idle</div>
+            <div class="os-cpu-block__row"><span>PC</span><b id="cpuPc">-</b></div>
+            <div class="os-cpu-block__ir" id="cpuIr">-</div>
+            <div class="os-cpu-block__meta"><span id="cpuMode">目态</span><span id="cpuSlice">片 -</span></div>
+          </div>
+          <div class="os-cpu-regs" id="cpuRegs"></div>
+          <div class="os-cpu-aux">
+            <div class="os-cpu-flags" id="cpuFlags"></div>
+            <div class="os-cpu-int" id="cpuInt">最近中断：无</div>
+          </div>
+        </div>
+
+        <div class="os-main__tabs" role="tablist" aria-label="主视图">
+          <button class="os-tab is-active" data-center-tab="overview" type="button" role="tab">概览</button>
+          <button class="os-tab" data-center-tab="memory" type="button" role="tab">内存</button>
+          <button class="os-tab" data-center-tab="deadlock" type="button" role="tab">死锁</button>
+          <span class="os-main__meta" id="centerMeta">-</span>
+        </div>
+
+        <div class="os-views">
+          <section class="os-view" id="viewOverview" role="tabpanel">
+            <div class="os-queues">
+              <div class="os-lane">
+                <header><h3>就绪队列</h3><span id="readyCount">0</span></header>
+                <div class="os-lane__body" id="readyQueue"></div>
+              </div>
+              <div class="os-lane">
+                <header><h3>阻塞队列</h3><span id="blockedCount">0</span></header>
+                <div class="os-lane__body" id="blockedQueue"></div>
+              </div>
+              <div class="os-lane">
+                <header><h3>资源等待</h3><span id="waitCount">0</span></header>
+                <div class="os-lane__body" id="waitQueue"></div>
+              </div>
+            </div>
+            <div class="os-hint" id="overviewHint">点击队列中的进程查看 PCB / 指令；点击上方 CPU 查看 PSW 与中断。</div>
+            <div class="os-gantt-head"><h3>调度甘特图</h3><span id="ganttMeta">-</span></div>
+            <div class="os-gantt" id="gantt"></div>
+            <div class="os-legend">
+              <span><i class="os-dot os-dot--running"></i>运行</span>
+              <span><i class="os-dot os-dot--ready"></i>就绪</span>
+              <span><i class="os-dot os-dot--blocked"></i>阻塞</span>
+              <span><i class="os-dot os-dot--zombie"></i>僵尸</span>
+            </div>
+          </section>
+
+          <section class="os-view" id="viewMemory" role="tabpanel" hidden>
+            <div class="os-memstats" id="memStats"></div>
+            <div class="os-memmap" id="memBitmap"></div>
+            <div class="os-mempick" id="memPicker"></div>
+            <div class="os-memdetail" id="memDetail"></div>
+          </section>
+
+          <section class="os-view" id="viewDeadlock" role="tabpanel" hidden>
+            <div class="os-deadlock">
+              <svg class="os-rag" id="ragSvg" viewBox="0 0 460 280" role="img" aria-label="资源分配图"></svg>
+              <div class="os-deadlock__side">
+                <div class="os-deadlock__summary" id="deadlockFlags"></div>
+              </div>
+            </div>
+            <div class="os-banker" id="bankerPanel"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VS Code 式右侧：控制在上、检查器居中、统计在下 -->
+      <aside class="os-sidebar os-sidebar--right" id="rightSidebar">
+        <div class="os-rcontrols">
+          <section class="os-rsection">
+            <h2>运行</h2>
+            <div class="os-scenariorow" id="scenarioRow">
+              <span>场景</span>
+              <button type="button" data-scenario="sched">调度</button>
+              <button type="button" data-scenario="resource">资源阻塞</button>
+              <button type="button" data-scenario="deadlock">死锁</button>
+              <button type="button" data-scenario="banker">银行家</button>
+              <button type="button" data-scenario="io">IO</button>
+            </div>
+            <div class="os-btnrow">
+              <button class="os-btn os-btn--primary" id="runBtn" type="button">▶ 运行</button>
+              <button class="os-btn" id="pauseBtn" type="button">⏸ 暂停</button>
+              <button class="os-btn" id="stepBtn" type="button">⏭ 单步</button>
+              <button class="os-btn" id="resetBtn" type="button">⟲ 重置</button>
+            </div>
+            <div class="os-btnrow">
+              <button class="os-btn os-btn--sm" id="snapSaveBtn" type="button">存快照</button>
+              <button class="os-btn os-btn--sm" id="snapLoadBtn" type="button">读快照</button>
+            </div>
+            <div class="os-btnrow">
+              <button class="os-btn os-btn--sm" id="compareSchedBtn" type="button">对比调度</button>
+              <button class="os-btn os-btn--sm" id="compareReplacerBtn" type="button">对比置换</button>
+            </div>
+          </section>
+
+          <details class="os-rsection">
+            <summary>配置</summary>
+            <div class="os-formgrid">
+              <label>调度
+                <select id="schedSelect">
+                  <option value="fcfs">FCFS</option>
+                  <option value="sjf">SJF（非抢占）</option>
+                  <option value="rr">RR</option>
+                  <option value="priority">抢占优先级</option>
+                </select>
+              </label>
+              <label>时间片
+                <input id="quantumInput" type="number" min="1" max="99" value="4">
+              </label>
+              <label>内存
+                <select id="memModeSelect">
+                  <option value="paging">分页</option>
+                  <option value="contiguous">连续分区</option>
+                  <option value="segment">分段</option>
+                </select>
+              </label>
+              <label>置换
+                <select id="replacerSelect">
+                  <option value="fifo">FIFO</option>
+                  <option value="lru">LRU</option>
+                  <option value="opt">OPT</option>
+                </select>
+              </label>
+              <label>适应
+                <select id="fitSelect">
+                  <option value="first">首次适应</option>
+                  <option value="best">最佳适应</option>
+                  <option value="worst">最坏适应</option>
+                </select>
+              </label>
+              <label>磁盘
+                <select id="fsAllocSelect">
+                  <option value="indexed">单级索引</option>
+                  <option value="contiguous">连续分配</option>
+                </select>
+              </label>
+            </div>
+          </details>
+
+          <details class="os-rsection">
+            <summary>死锁</summary>
+            <div class="os-btnrow">
+              <button class="os-btn os-btn--sm" id="bankerOnBtn" type="button">银行家 on</button>
+              <button class="os-btn os-btn--sm" id="bankerOffBtn" type="button">off</button>
+            </div>
+            <div class="os-btnrow">
+              <button class="os-btn os-btn--sm os-btn--warn" id="resolvePreemptBtn" type="button">剥夺解除</button>
+              <button class="os-btn os-btn--sm os-btn--danger" id="resolveAbortBtn" type="button">撤销解除</button>
+            </div>
+          </details>
+        </div>
+
+        <section class="os-inspector" id="inspector" hidden>
+          <header class="os-inspector__head">
+            <h2 id="inspectorTitle">检查器</h2>
+            <button class="os-iconbtn os-iconbtn--plain" id="inspectorClose" type="button" title="关闭检查器">×</button>
+          </header>
+          <div class="os-inspector__body" id="inspectorBody"></div>
+        </section>
+
+        <section class="os-metrics">
+          <header class="os-metrics__head"><h2>指标</h2><span id="metricMeta">-</span></header>
+          <div class="os-metric-cards" id="metricCards"></div>
+          <details class="os-metrics__details">
+            <summary>进程指标表</summary>
+            <div class="os-table-scroll" id="metricTable"></div>
+          </details>
+        </section>
+      </aside>
+    </div>
+
+    <!-- VS Code 式底部面板：终端 / I/O 调试 / 日志 -->
+    <section class="os-bottom" id="bottomPanel">
+      <div class="os-bottom__resize" id="bottomResize" title="拖动调整终端高度"></div>
+      <div class="os-bottom__tabs" role="tablist" aria-label="底部面板">
+        <button class="os-tab is-active" data-bottom-tab="terminal" type="button" role="tab">终端</button>
+        <button class="os-tab" data-bottom-tab="io" type="button" role="tab">I/O 调试</button>
+        <button class="os-tab" data-bottom-tab="log" type="button" role="tab">日志</button>
+        <span class="os-bottom__meta" id="bottomMeta">vim 编辑 · :w 提交</span>
+      </div>
+      <div class="os-bottom__body">
+        <div class="os-term" id="termView">
+          <div class="os-term__scroll" id="termScroll">
+            <div class="os-term__out" id="shellOutput"></div>
+            <div class="os-term__promptline" id="shellLine">
+              <span class="os-prompt">$</span>
+              <input id="shellInput" class="os-shell-input" type="text" autocomplete="off" spellcheck="false" aria-label="Shell 命令">
+            </div>
+          </div>
+          <div class="os-editor" id="editor" hidden tabindex="0" aria-label="Vim 风格源码编辑器">
+            <div class="os-editor__bar">
+              <span class="os-editor__name" id="editorName">untitled</span>
+              <span class="os-editor__mode" id="editorMode">普通</span>
+              <span class="os-editor__pos" id="editorPos">1,1</span>
+            </div>
+            <div class="os-editor__lines" id="editorLines"></div>
+            <div class="os-editor__status" id="editorStatus"></div>
+          </div>
+        </div>
+
+        <div class="os-io" id="ioView" hidden>
+          <div class="os-io__devices" id="deviceList"></div>
+          <div class="os-io__main">
+            <div class="os-subpanel">
+              <h3>I/O 请求队列</h3>
+              <div class="os-table-scroll" id="ioQueue"></div>
+            </div>
+            <div class="os-subpanel">
+              <h3>I/O 事件</h3>
+              <div class="os-loglist os-loglist--compact" id="ioLog"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="os-logview" id="logView" hidden>
+          <div class="os-logfilter" id="logFilter"></div>
+          <div class="os-loglist" id="logList"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="os-modal" id="compareModal" hidden>
+    <div class="os-modal__card" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
+      <header class="os-modal__head">
+        <h2 id="compareTitle">对比实验</h2>
+        <button class="os-btn os-btn--ghost os-btn--sm" id="compareCloseBtn" type="button">关闭</button>
+      </header>
+      <div class="os-modal__body" id="compareBody">运行中…</div>
+    </div>
+  </div>
+
+  <script type="module" src="/oslab-assets/main.js?v={{ oslab_version }}"></script>
+</body>
+</html>

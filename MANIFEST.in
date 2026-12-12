@@ -1,4 +1,10 @@
 recursive-include deeptracer/templates *.html
 recursive-include deeptracer/static *
 recursive-include deeptracer/netbrick_bundle *
+recursive-include deeptracer/oslab_assets *.js
+recursive-include OSLab/frontend/src *.ts
+include OSLab/frontend/tsconfig.json
+include OSLab/frontend/package.json
+include OSLab/README.md
+recursive-include scripts *.py
 global-exclude __pycache__ *.pyc

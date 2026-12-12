@@ -22,6 +22,8 @@ from deeptracer.breakpoints.enrich import enrich_moments
 from deeptracer.breakpoints.netbrick import detect_netbrick_moments
 from deeptracer.breakpoints.ranking import rank_moments
 from deeptracer.netbrick_support import get_netbrick_app, get_netbrick_dist
+from deeptracer.oslab.api import router as oslab_router
+from deeptracer.oslab_support import get_oslab_dist
 from deeptracer.partner import (
     memory_snapshot,
     save_memory_case,
@@ -68,6 +70,7 @@ def _asset_version(static_path: str) -> str:
         "flowmatrix.css",
         "flowmatrix.js",
         "flowmatrix_code.js",
+        "oslab.css",
     ):
         candidate = os.path.join(static_path, filename)
         try:
@@ -96,6 +99,7 @@ def create_app() -> FastAPI:
             name="tutor-assets",
         )
     templates = Jinja2Templates(directory=templates_path)
+    app.include_router(oslab_router)
     netbrick_dist = get_netbrick_dist()
 
     if netbrick_dist is not None:
@@ -165,6 +169,47 @@ def create_app() -> FastAPI:
                 name="turtle.html",
                 context={"asset_version": _asset_version(static_path)},
             )
+        )
+
+    @app.get("/oslab", include_in_schema=False)
+    async def oslab_redirect():
+        return RedirectResponse(url="/oslab/", status_code=307)
+
+    @app.get("/oslab/", response_class=HTMLResponse, include_in_schema=False)
+    async def oslab_page(request: Request):
+        dist = get_oslab_dist()
+        oslab_version = "0"
+        if dist is not None:
+            try:
+                oslab_version = str((dist / "main.js").stat().st_mtime_ns)
+            except OSError:
+                oslab_version = "0"
+        return _disable_html_cache(
+            templates.TemplateResponse(
+                request=request,
+                name="oslab.html",
+                context={
+                    "asset_version": _asset_version(static_path),
+                    "oslab_version": oslab_version,
+                },
+            )
+        )
+
+    @app.get("/oslab-assets/{asset_path:path}", include_in_schema=False)
+    async def oslab_asset(asset_path: str):
+        dist = get_oslab_dist()
+        if dist is None:
+            raise HTTPException(status_code=404, detail="OSLab frontend is not built.")
+        candidate = (dist / asset_path).resolve()
+        try:
+            candidate.relative_to(dist.resolve())
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="Asset not found.") from exc
+        if not candidate.is_file():
+            raise HTTPException(status_code=404, detail="Asset not found.")
+        return FileResponse(
+            candidate,
+            headers={"Cache-Control": "no-store, max-age=0"},
         )
 
     @app.get("/", response_class=HTMLResponse, summary="Web workspace")

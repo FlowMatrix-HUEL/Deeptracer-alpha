@@ -1,0 +1,13 @@
+{
+  "name": "oslab-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OSLab 408 operating-systems debugger frontend (native TypeScript)",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

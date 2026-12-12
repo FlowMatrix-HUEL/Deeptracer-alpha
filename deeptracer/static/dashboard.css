@@ -1394,6 +1394,31 @@
     color: var(--dt-ink);
 }
 
+.dt-entry-card--oslab {
+    grid-column: 1 / -1;
+    background: linear-gradient(120deg, #143a56, #0f2b40);
+    color: #f2f7fb;
+    border-color: #143a56;
+}
+
+.dt-entry-card--oslab:hover {
+    background: #0b2335;
+    color: #ffffff;
+}
+
+.dt-entry-card--oslab .dt-entry-card__icon {
+    background: #5dc09c;
+    color: #082c21;
+}
+
+.dt-entry-card--oslab .dt-entry-card__body small {
+    color: #a9c0d3;
+}
+
+.dt-entry-card--oslab:hover .dt-entry-card__body small {
+    color: #d7e6f2;
+}
+
 .dt-entry-card--turtle .dt-entry-card__icon {
     background: var(--dt-mint);
     color: var(--dt-ink);

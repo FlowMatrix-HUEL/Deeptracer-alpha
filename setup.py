@@ -18,6 +18,7 @@ setup(
             "netbrick_bundle/backend/data/*",
             "netbrick_bundle/frontend/dist/*",
             "netbrick_bundle/frontend/dist/assets/*",
+            "oslab_assets/*.js",
         ]
     },
     install_requires = [
