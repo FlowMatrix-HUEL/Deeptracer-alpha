@@ -6,6 +6,7 @@
     <title>DeepTracer | Python 代码分析助手</title>
     <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}?v={{ asset_version }}">
     <link rel="stylesheet" href="{{ url_for('static', path='partner.css') }}?v={{ asset_version }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='dashboard.css') }}?v={{ asset_version }}">
 </head>
 <body data-theme="mist">
     <!-- 顶部导航栏 -->
@@ -26,74 +27,202 @@
         </div>
     </nav>
 
-    <!-- HOME 页面：文件选择与载入 -->
+    <!-- HOME 页面：本地分析 Dashboard -->
     <main class="page page-home is-active" id="pageHome">
-        <div class="home-container">
-            <div class="home-content">
-                <div class="cat-animation" id="catAnimation">
-                    <div class="pixel-cat large">
-                        <span class="cat-ear cat-ear-left"></span>
-                        <span class="cat-ear cat-ear-right"></span>
-                        <span class="cat-face"></span>
-                        <span class="cat-eye cat-eye-left"></span>
-                        <span class="cat-eye cat-eye-right"></span>
-                        <span class="cat-nose"></span>
-                        <span class="cat-tail"></span>
-                        <span class="cat-paw cat-paw-left"></span>
-                        <span class="cat-paw cat-paw-right"></span>
+        <div class="dt-dash" id="dtDash" data-dash-theme="light">
+            <div class="dt-dash__noise" aria-hidden="true"></div>
+
+            <header class="dt-head">
+                <div class="dt-brand">
+                    <span class="dt-brand__mark" aria-hidden="true">
+                        <svg viewBox="0 0 34 34" fill="none">
+                            <path d="M7 10 3 17l4 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M27 10l4 7-4 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="17" cy="17" r="3" fill="currentColor"/>
+                            <path d="M12.5 17h1.3M20.2 17h1.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="dt-brand__word">DEEPTRACER</span>
+                    <span class="dt-live"><i aria-hidden="true"></i> LOCAL LIVE</span>
+                    <span class="dt-clock" id="dashClock">--:--:-- LOCAL</span>
+                </div>
+                <div class="dt-head__links">
+                    <button class="dt-theme" id="dashThemeToggle" type="button" aria-label="切换明暗主题">
+                        <span aria-hidden="true"></span>
+                    </button>
+                </div>
+            </header>
+
+            <div class="dt-grid">
+                <section class="dt-col dt-col--left" aria-label="源码概览">
+                    <div class="dt-hero">
+                        <div class="dt-big" id="dashLoc">0</div>
+                        <p class="dt-big-label">LINES OF CODE / 代码行数</p>
+                        <p class="dt-sub" id="dashFile">内置示例 · 预览</p>
                     </div>
-                    <p class="cat-status">准备就绪</p>
-                </div>
 
-                <h1 class="home-title">DeepTracer</h1>
-                <p class="home-subtitle">Python 代码分析助手</p>
-
-                <div class="terminal-entry" id="terminalEntry">
-                    <div class="terminal-entry__bar">
-                        <span class="terminal-entry__path">~/deeptracer</span>
-                        <span class="terminal-entry__prompt">$</span>
-                        <input class="terminal-entry__input" id="terminalEntryInput"
-                               type="text" autocomplete="off" spellcheck="false"
-                               placeholder="deeptracer"
-                               aria-label="输入 deeptracer 进入工作台">
-                        <span class="terminal-entry__cursor" aria-hidden="true"></span>
+                    <div class="dt-chips">
+                        <div class="dt-chip dt-chip--yellow">
+                            <span class="dt-chip__icon" aria-hidden="true">ƒ</span>
+                            <b id="dashFunctions">0</b>
+                            <small>FUNCTIONS</small>
+                        </div>
+                        <div class="dt-chip dt-chip--lilac">
+                            <span class="dt-chip__icon" aria-hidden="true">C</span>
+                            <b id="dashClasses">0</b>
+                            <small>CLASSES</small>
+                        </div>
+                        <div class="dt-chip dt-chip--mint">
+                            <span class="dt-chip__icon" aria-hidden="true">↳</span>
+                            <b id="dashImports">0</b>
+                            <small>IMPORTS</small>
+                        </div>
+                        <div class="dt-chip dt-chip--coral">
+                            <span class="dt-chip__icon" aria-hidden="true">⌘</span>
+                            <b id="dashBranches">0</b>
+                            <small>BRANCHES</small>
+                        </div>
                     </div>
-                    <p class="terminal-entry__hint">
-                        输入 <code>deeptracer</code> 进入工作台；也可以直接输入
-                        <code>turtle</code> / <code>netbrick</code> / <code>python</code>。
-                    </p>
-                    <p class="terminal-entry__error" id="terminalEntryError" hidden></p>
-                    <button class="terminal-entry__skip" id="terminalSkip" type="button">
-                        直接进入 →
-                    </button>
-                </div>
 
-                <div class="home-actions">
-                    <a class="action-button turtle-entry" href="/turtle/" target="_blank" rel="noopener">
-                        <span class="action-icon" aria-hidden="true">🐢</span>
-                        <span>Turtle</span>
-                    </a>
-                    <a class="action-button netbrick-entry" href="/netbrick/" target="_blank" rel="noopener">
-                        <span class="action-icon">🧠</span>
-                        <span>NetBrick</span>
-                    </a>
-                    <button class="action-button primary" id="selectFileBtn">
-                        <span class="action-icon">📁</span>
-                        <span>选择 Python 文件</span>
-                    </button>
-                    <input type="file" id="fileInput" accept=".py" hidden />
-                    
-                    <button class="action-button" id="loadSampleBtn">
-                        <span class="action-icon">📝</span>
-                        <span>载入示例</span>
-                    </button>
-                </div>
+                    <div class="dt-ticker">
+                        <span id="dashTickerFile">sample.py</span>
+                        <span class="dt-ticker__sep" aria-hidden="true">✦</span>
+                        <span id="dashTickerMode">内置示例 · 本地规则</span>
+                        <span class="dt-ticker__sep" aria-hidden="true">✦</span>
+                        <span id="dashTickerState">等待载入</span>
+                    </div>
 
-                <div class="drop-zone" id="dropZone">
-                    <span class="drop-icon">📤</span>
-                    <p>或将文件拖放到这里</p>
-                </div>
+                    <section class="dt-sec">
+                        <div class="dt-sec__head">
+                            <h2>函数规模</h2>
+                            <span>lines / function</span>
+                        </div>
+                        <div class="dt-dotbars" id="dashFunctionBars" aria-label="函数规模点阵图"></div>
+                    </section>
+
+                    <section class="dt-sec">
+                        <div class="dt-sec__head">
+                            <h2>会话里程碑</h2>
+                            <span>session milestones</span>
+                        </div>
+                        <ol class="dt-miles" id="dashMilestones"></ol>
+                    </section>
+
+                    <section class="dt-sec dt-entry">
+                        <div class="dt-sec__head">
+                            <h2>工作入口</h2>
+                            <span>workspaces</span>
+                        </div>
+                        <div class="dt-entry-grid">
+                            <a class="dt-entry-card dt-entry-card--netbrick" href="/netbrick/">
+                                <span class="dt-entry-card__icon" aria-hidden="true">▦</span>
+                                <span class="dt-entry-card__body">
+                                    <strong>NetBrick</strong>
+                                    <small>积木 · C 指针图</small>
+                                </span>
+                                <span class="dt-entry-card__arrow" aria-hidden="true">↗</span>
+                            </a>
+                            <a class="dt-entry-card dt-entry-card--turtle" href="/turtle/" target="_blank" rel="noopener">
+                                <span class="dt-entry-card__icon" aria-hidden="true">🐢</span>
+                                <span class="dt-entry-card__body">
+                                    <strong>Turtle</strong>
+                                    <small>绘图 · 单步执行</small>
+                                </span>
+                                <span class="dt-entry-card__arrow" aria-hidden="true">↗</span>
+                            </a>
+                            <button class="dt-entry-card dt-entry-card--file" id="selectFileBtn" type="button">
+                                <span class="dt-entry-card__icon" aria-hidden="true">📁</span>
+                                <span class="dt-entry-card__body">
+                                    <strong>载入 .py</strong>
+                                    <small>本地源码文件</small>
+                                </span>
+                                <span class="dt-entry-card__arrow" aria-hidden="true">↗</span>
+                            </button>
+                            <button class="dt-entry-card dt-entry-card--sample" id="loadSampleBtn" type="button">
+                                <span class="dt-entry-card__icon" aria-hidden="true">▶</span>
+                                <span class="dt-entry-card__body">
+                                    <strong>载入示例</strong>
+                                    <small>内置学习样本</small>
+                                </span>
+                                <span class="dt-entry-card__arrow" aria-hidden="true">↗</span>
+                            </button>
+                        </div>
+                    </section>
+                </section>
+
+                <section class="dt-center" aria-label="DeepTracer 星球与入口">
+                    <div class="dt-planet" id="planetStage">
+                        <canvas id="planetCanvas" aria-hidden="true"></canvas>
+                        <div class="dt-planet__halo" aria-hidden="true"></div>
+                    </div>
+
+                    <button class="dt-cta" id="dashEnter" type="button">
+                        <span class="dt-cta__play" aria-hidden="true">▶</span>
+                        <span>进入代码工作台</span>
+                    </button>
+
+                    <div class="dt-drop" id="dropZone" role="button" tabindex="0">
+                        拖入 Python 文件 · DROP .PY HERE
+                    </div>
+                    <input type="file" id="fileInput" accept=".py" hidden>
+
+                    <form class="dt-term" id="dashTerm" autocomplete="off">
+                        <span class="dt-term__prompt" aria-hidden="true">~/deeptracer $</span>
+                        <input class="dt-term__input" id="terminalEntryInput" type="text"
+                               spellcheck="false" placeholder="deeptracer / turtle / netbrick / python"
+                               aria-label="输入命令">
+                        <span class="dt-term__hint">ENTER</span>
+                    </form>
+                    <p class="dt-term__error" id="terminalEntryError" hidden></p>
+                </section>
+
+                <section class="dt-col dt-col--right" aria-label="热点与运行指标">
+                    <div class="dt-hero dt-hero--right">
+                        <div class="dt-spark" id="dashSpark" aria-hidden="true"></div>
+                        <div class="dt-big" id="dashHotValue">—</div>
+                        <p class="dt-big-label" id="dashHotLabel">LINES / 函数规模</p>
+                        <p class="dt-hot-name" id="dashHotName">—</p>
+                        <p class="dt-sub" id="dashHotMeta">等待载入代码</p>
+                    </div>
+
+                    <section class="dt-sec">
+                        <div class="dt-sec__head">
+                            <h2>函数排名</h2>
+                            <span>size / lines</span>
+                        </div>
+                        <ol class="dt-ranks" id="dashTopFunctions"></ol>
+                    </section>
+
+                    <section class="dt-sec">
+                        <div class="dt-sec__head">
+                            <h2>结构分布</h2>
+                            <span>syntax nodes</span>
+                        </div>
+                        <ol class="dt-ranks" id="dashTopNodes"></ol>
+                    </section>
+
+                    <section class="dt-sec">
+                        <div class="dt-sec__head">
+                            <h2>运行指标</h2>
+                            <span id="dashRuntimeLabel">source heuristics</span>
+                        </div>
+                        <div class="dt-metrics" id="dashRuntime"></div>
+                    </section>
+
+                    <div class="dt-strip" id="dashBottomStrip"></div>
+                </section>
             </div>
+
+            <footer class="dt-foot">
+                <div class="dt-foot__marquee">
+                    <span>DEEPTRACER · LOCAL ANALYSIS · AST · TRACER · TUTOR · NETBRICK · C POINTER GRAPH · NO CLOUD REQUIRED · SOURCE FIRST · DEEPTRACER · LOCAL ANALYSIS · AST · TRACER · TUTOR · NETBRICK · C POINTER GRAPH · NO CLOUD REQUIRED · SOURCE FIRST ·</span>
+                </div>
+                <div class="dt-foot__meta">
+                    <a href="/api-docs" target="_blank" rel="noopener">API 文档</a>
+                    <span aria-hidden="true">·</span>
+                    <span id="dashFootMeta">LOCAL · NO CLOUD</span>
+                </div>
+            </footer>
         </div>
     </main>
 
@@ -406,25 +535,30 @@
     <!-- 加载动画 -->
     <div class="loading-overlay" id="loadingOverlay" hidden>
         <div class="loading-dialog">
-            <div class="pixel-cat large" aria-hidden="true">
-                <span class="cat-ear cat-ear-left"></span>
-                <span class="cat-ear cat-ear-right"></span>
-                <span class="cat-face"></span>
-                <span class="cat-eye cat-eye-left"></span>
-                <span class="cat-eye cat-eye-right"></span>
-                <span class="cat-nose"></span>
-                <span class="cat-tail"></span>
-                <span class="cat-paw cat-paw-left"></span>
-                <span class="cat-paw cat-paw-right"></span>
+            <div class="dt-load-globe" aria-hidden="true">
+                <svg viewBox="0 0 100 100">
+                    <g class="grid">
+                        <ellipse cx="50" cy="50" rx="47.5" ry="16.3"/>
+                        <ellipse cx="50" cy="50" rx="43.9" ry="11.5"/>
+                        <ellipse cx="50" cy="50" rx="33.6" ry="6.2"/>
+                        <path class="meridian" d="M50 2.5A47.5 47.5 0 0 1 50 97.5" style="animation-delay:0s"/>
+                        <path class="meridian" d="M50 2.5A47.5 47.5 0 0 1 50 97.5" style="animation-delay:-1.2s"/>
+                        <path class="meridian" d="M50 2.5A47.5 47.5 0 0 1 50 97.5" style="animation-delay:-2.4s"/>
+                        <path class="meridian" d="M50 2.5A47.5 47.5 0 0 1 50 97.5" style="animation-delay:-3.6s"/>
+                        <circle cx="50" cy="50" r="47.5"/>
+                    </g>
+                </svg>
             </div>
             <p class="loading-title">正在分析</p>
-            <p class="loading-copy" id="loadingText">像素猫正在巡检代码结构...</p>
+            <p class="loading-copy" id="loadingText">本地分析器正在检查结构、性能和内存...</p>
         </div>
     </div>
 
     <noscript>请开启 JavaScript 以获得完整体验。</noscript>
     <script src="/tutor-assets/build/pytutor-embed.bundle.js?d7b0418262" charset="utf-8" defer></script>
     <script src="{{ url_for('static', path='partner.js') }}?v={{ asset_version }}" defer></script>
+    <script src="{{ url_for('static', path='planet.js') }}?v={{ asset_version }}" defer></script>
+    <script src="{{ url_for('static', path='dashboard.js') }}?v={{ asset_version }}" defer></script>
     <script src="{{ url_for('static', path='app.js') }}?v={{ asset_version }}" defer></script>
 </body>
 </html>

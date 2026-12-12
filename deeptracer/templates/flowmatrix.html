@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetBrick · FlowMatrix 指针计算图</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='flowmatrix.css') }}?v={{ asset_version }}">
+</head>
+<body class="fg-page">
+    <div class="fg-app" id="fgApp" data-theme="light">
+        <div class="fg-noise" aria-hidden="true"></div>
+
+        <header class="fg-top">
+            <a class="fg-brand" href="/" aria-label="返回 DeepTracer">
+                <span class="fg-brand__mark" aria-hidden="true">
+                    <svg viewBox="0 0 34 34" fill="none">
+                        <path d="M7 9.5 2.8 17 7 24.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M27 9.5 31.2 17 27 24.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="17" cy="17" r="3.2" fill="currentColor"/>
+                        <path d="M12.5 17h1.3M20.2 17h1.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <span class="fg-brand__stack">
+                    <strong>NETBRICK <em>×</em> FLOWMATRIX</strong>
+                    <small>C 指针计算图</small>
+                </span>
+            </a>
+            <div class="fg-top__meta">
+                <span class="fg-top__badge">只读 C 快照</span>
+                <a class="fg-link" href="/netbrick/">NetBrick ↗</a>
+                <button class="fg-embed-close" id="fgEmbedClose" type="button" hidden>返回 NetBrick ×</button>
+            </div>
+        </header>
+
+        <main class="fg-main">
+            <aside class="fg-rail">
+                <section class="fg-rail__block">
+                    <p class="fg-eyebrow">NETWORK</p>
+                    <div class="fg-netinfo">
+                        <strong id="fgNetName">等待 NetBrick 网络</strong>
+                        <span id="fgNetSub">从 NetBrick 的 C 计算图入口打开</span>
+                        <div class="fg-netstats">
+                            <span><b id="fgNetNodes">0</b>NODES</span>
+                            <span><b id="fgNetEdges">0</b>FLOWS</span>
+                            <span><b id="fgNetTarget">—</b>TARGET</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="fg-rail__block">
+                    <p class="fg-eyebrow">VIEW</p>
+                    <label class="fg-switch">
+                        <input type="checkbox" id="fgPointers" checked>
+                        <span class="fg-switch__track" aria-hidden="true"></span>
+                        <span>展开 GradNode / 指针</span>
+                    </label>
+                    <label class="fg-switch">
+                        <input type="checkbox" id="fgSaved">
+                        <span class="fg-switch__track" aria-hidden="true"></span>
+                        <span>显示 saved 张量</span>
+                    </label>
+                    <label class="fg-switch">
+                        <input type="checkbox" id="fgParams" checked>
+                        <span class="fg-switch__track" aria-hidden="true"></span>
+                        <span>显示参数叶子</span>
+                    </label>
+                    <label class="fg-switch">
+                        <input type="checkbox" id="fgOnlyImpl">
+                        <span class="fg-switch__track" aria-hidden="true"></span>
+                        <span>仅显示已实现节点</span>
+                    </label>
+                </section>
+
+                <section class="fg-rail__block fg-rail__block--legend">
+                    <p class="fg-eyebrow">LEGEND</p>
+                    <ul class="fg-legend">
+                        <li><i class="fg-swatch fg-swatch--tensor"></i>Tensor / 数据</li>
+                        <li><i class="fg-swatch fg-swatch--meta"></i>AutogradMeta</li>
+                        <li><i class="fg-swatch fg-swatch--grad"></i>GradNode / Edge</li>
+                        <li><i class="fg-swatch fg-swatch--accum"></i>AccumulateGrad</li>
+                        <li><i class="fg-swatch fg-swatch--impl"></i>已实现 C 内核</li>
+                        <li><i class="fg-swatch fg-swatch--planned"></i>图中保留 · 尚未实现</li>
+                    </ul>
+                </section>
+
+                <section class="fg-rail__block fg-index">
+                    <div class="fg-rail__head">
+                        <p class="fg-eyebrow">C SOURCE INDEX</p>
+                        <span id="fgIndexCount">0</span>
+                    </div>
+                    <input class="fg-search" id="fgSearch" type="search" placeholder="搜索函数 / 结构体 / 文件" autocomplete="off">
+                    <div class="fg-index-list" id="fgIndexList"></div>
+                </section>
+
+                <section class="fg-rail__block fg-rail__note">
+                    <p class="fg-eyebrow">SOURCE OF TRUTH</p>
+                    <p>内置 <code>FlowMatrix</code> C 快照；未实现节点不提供源码。</p>
+                </section>
+            </aside>
+            <div class="fg-rail-resize" id="fgRailResize" role="separator" aria-orientation="vertical" aria-label="调整左栏宽度"></div>
+
+            <section class="fg-stage">
+                <div class="fg-stage__head">
+                    <div class="fg-stage__title">
+                        <h1 id="fgGraphTitle">C 计算图</h1>
+                        <p id="fgGraphSub">从 NetBrick 打开当前网络</p>
+                        <p class="fg-stage__tip">拖拽节点 · 双击聚焦 · 滚轮缩放 · 点击查看 C 源码</p>
+                    </div>
+                    <div class="fg-stage__tools">
+                        <div class="fg-stats" id="fgStats"></div>
+                        <div class="fg-zoom" role="group" aria-label="缩放">
+                            <button type="button" data-zoom="out" aria-label="缩小">−</button>
+                            <button type="button" data-zoom="fit">FIT</button>
+                            <button type="button" data-zoom="layout" title="恢复自动布局">LAYOUT</button>
+                            <button type="button" data-zoom="in" aria-label="放大">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fg-canvas" id="fgCanvas" tabindex="0" aria-label="FlowMatrix 指针计算图">
+                    <div class="fg-canvas__paper" aria-hidden="true"></div>
+                    <div class="fg-world" id="fgWorld">
+                        <svg class="fg-edges" id="fgEdges" aria-hidden="true"></svg>
+                        <div class="fg-nodes" id="fgNodes"></div>
+                    </div>
+                    <div class="fg-canvas__empty" id="fgCanvasEmpty">
+                        <span class="fg-empty__stamp">WAITING FOR NETBRICK</span>
+                        <h3>这里显示你正在搭建的网络</h3>
+                        <p>先在 NetBrick 工作台搭建或载入网络，再点击工具栏的「C 计算图」。指针图会读取当前 IR 实时生成。</p>
+                        <a class="fg-empty__link" href="/netbrick/">打开 NetBrick 工作台 ↗</a>
+                    </div>
+                    <span class="fg-corner fg-corner--tl" aria-hidden="true">+</span>
+                    <span class="fg-corner fg-corner--tr" aria-hidden="true">+</span>
+                    <span class="fg-corner fg-corner--bl" aria-hidden="true">+</span>
+                    <span class="fg-corner fg-corner--br" aria-hidden="true">+</span>
+                    <div class="fg-canvas__hint">拖拽节点 · 双击聚焦 · 滚轮缩放 · 点击查看 C 源码</div>
+                </div>
+
+                <div class="fg-stage__foot">
+                    <div class="fg-ticker" id="fgTicker"></div>
+                    <div class="fg-license">APACHE-2.0 · © 2026 SHUO LIU</div>
+                </div>
+            </section>
+
+            <aside class="fg-code" id="fgCodePanel" aria-live="polite">
+                <div class="fg-code-resize" id="fgCodeResize" role="separator" aria-orientation="vertical" aria-label="调整源码面板宽度"></div>
+                <div class="fg-code__head">
+                    <div>
+                        <p class="fg-eyebrow" id="fgCodeKind">C SOURCE</p>
+                        <h2 id="fgCodeTitle">选择一个节点</h2>
+                        <p class="fg-code__ptr" id="fgCodePtr">点击图中节点，查看该指针对象对应的 C 定义。</p>
+                    </div>
+                    <button class="fg-code__close" id="fgCodeClose" type="button" aria-label="关闭源码面板">×</button>
+                </div>
+                <div class="fg-code__tabs" id="fgCodeTabs"></div>
+                <div class="fg-code__status" id="fgCodeStatus"></div>
+                <div class="fg-code__scroll" id="fgCodeScroll">
+                    <div class="fg-code__gutter" id="fgCodeGutter"></div>
+                    <pre class="fg-code__pre"><code id="fgCodePre"></code></pre>
+                </div>
+                <div class="fg-code__foot">
+                    <span id="fgCodeFile">FlowMatrix · 内置快照</span>
+                    <button class="fg-copy" id="fgCopy" type="button">复制源码</button>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', path='flowmatrix_code.js') }}?v={{ asset_version }}"></script>
+    <script src="{{ url_for('static', path='flowmatrix.js') }}?v={{ asset_version }}"></script>
+</body>
+</html>

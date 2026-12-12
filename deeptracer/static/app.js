@@ -306,10 +306,8 @@ function initElements() {
         loadSampleBtn: document.getElementById("loadSampleBtn"),
         fileInput: document.getElementById("fileInput"),
         dropZone: document.getElementById("dropZone"),
-        catAnimation: document.getElementById("catAnimation"),
         terminalEntryInput: document.getElementById("terminalEntryInput"),
         terminalEntryError: document.getElementById("terminalEntryError"),
-        terminalSkip: document.getElementById("terminalSkip"),
         bootOverlay: document.getElementById("bootOverlay"),
         bootTerminal: document.getElementById("bootTerminal"),
         
@@ -418,6 +416,9 @@ function switchToPage(pageName) {
     // 显示/隐藏导航栏
     if (el.navbar) {
         el.navbar.hidden = pageName === "home";
+    }
+    if (pageName === "home") {
+        refreshDashboard();
     }
     window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -679,7 +680,6 @@ function initTerminalEntry() {
         el.terminalEntryError.hidden = false;
         el.terminalEntryError.textContent = `command not found: ${raw} — try deeptracer`;
     });
-    el.terminalSkip?.addEventListener("click", () => switchToPage("code"));
 }
 
 async function runBootSequence() {
@@ -821,6 +821,7 @@ function renderTraceResult() {
         ? `捕获 ${callCount} 次调用 · ${duration} ms · ${result.runtimeError}`
         : `捕获 ${callCount} 次调用 · 执行 ${duration} ms`;
     el.traceTerminalOutput.innerHTML = ansiToHtml(result.terminalOutput || "没有终端输出。");
+    refreshDashboard();
 }
 
 function renderTraceNode(node) {
@@ -2106,6 +2107,40 @@ function renderAll() {
     renderChatTranscript();
     renderTraceFunctionOptions();
     renderTraceResult();
+    refreshDashboard();
+}
+
+// 把当前会话的真实源码/分析结果同步到首页 Dashboard。
+function refreshDashboard() {
+    if (!window.DeepTracerDashboard) return;
+    const editorCode = el.sourceCode ? el.sourceCode.value : "";
+    const hasEditorCode = Boolean(editorCode.trim());
+    let code = editorCode;
+    let fileName = state.currentFileName || "未命名";
+    let isSample = false;
+    if (!hasEditorCode) {
+        if (state.currentFileName === "未命名") {
+            code = "";
+            fileName = "未命名 · 空编辑器";
+        } else {
+            code = sampleCode;
+            fileName = "内置示例 · 预览";
+            isSample = true;
+        }
+    } else if (state.isBuiltInSample) {
+        isSample = true;
+        fileName = state.currentFileName || "内置示例 · 临时副本";
+    }
+    const analyzed = Boolean(state.analyzedCode) && state.analyzedCode === editorCode.trim();
+    window.DeepTracerDashboard.render({
+        code,
+        fileName,
+        isSample,
+        analyzed,
+        analysisMap: analyzed ? dataStore.analysisMap || {} : {},
+        traceResult: state.traceResult,
+        tutorReady: Boolean(currentTutorVisualizer)
+    });
 }
 
 function getDefaultCodeLayout() {
@@ -2625,6 +2660,7 @@ function loadSample() {
     
     applyDefaultCodeLayout(true);
     switchToPage("code");
+    refreshDashboard();
 }
 
 // 清空代码
@@ -2643,6 +2679,7 @@ function clearCode() {
     el.fileName.textContent = state.currentFileName;
     resetTutorSurface();
     resetChatState("输入区已清空。重新输入代码后，可以继续提问。");
+    refreshDashboard();
 }
 
 // 处理文件选择
@@ -2676,6 +2713,7 @@ async function handleFileSelect(event) {
             
             applyDefaultCodeLayout(true);
             switchToPage("code");
+            refreshDashboard();
         };
         reader.onerror = function() {
             alert("文件读取失败，请重试");
@@ -3276,7 +3314,7 @@ async function loadTutorVisualization(code) {
                 el.tutorPlaceholder.style.display = "none";
             }
         }, 100);
-        
+        refreshDashboard();
     } catch (error) {
         console.error("加载执行可视化失败:", error);
     }
@@ -3369,6 +3407,22 @@ function bindEvents() {
     initTerminalEntry();
     ensurePartnerDock();
 
+    // Dashboard 进入工作台
+    const dashEnter = document.getElementById("dashEnter");
+    dashEnter?.addEventListener("click", () => {
+        const dash = document.getElementById("dtDash");
+        dash?.classList.add("is-launching");
+        window.setTimeout(() => {
+            dash?.classList.remove("is-launching");
+            if (!el.sourceCode.value.trim()) {
+                loadSample();
+            } else {
+                if (el.navbar) el.navbar.hidden = false;
+                switchToPage("code");
+            }
+        }, 420);
+    });
+
     // 文件选择
     el.selectFileBtn.addEventListener("click", () => {
         el.fileInput.click();
@@ -3377,6 +3431,14 @@ function bindEvents() {
     el.fileInput.addEventListener("change", handleFileSelect);
     
     el.loadSampleBtn.addEventListener("click", loadSample);
+
+    el.dropZone.addEventListener("click", () => el.fileInput.click());
+    el.dropZone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            el.fileInput.click();
+        }
+    });
     
     // 拖放支持
     el.dropZone.addEventListener("dragover", (e) => {
@@ -3653,6 +3715,7 @@ function initApp() {
     
     // 初始显示 HOME 页面
     switchToPage("home");
+    refreshDashboard();
 }
 
 // DOM 加载完成后初始化

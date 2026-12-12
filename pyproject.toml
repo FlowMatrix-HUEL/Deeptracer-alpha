@@ -48,3 +48,19 @@ dev = [
 # 设置终端输入映射
 [project.scripts]
 deeptracer = "deeptracer.tui:main"
+
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+deeptracer = [
+    "templates/*.html",
+    "static/*.css",
+    "static/*.js",
+    "static/fonts/*",
+    "netbrick_bundle/backend/*.py",
+    "netbrick_bundle/backend/data/*",
+    "netbrick_bundle/frontend/dist/*",
+    "netbrick_bundle/frontend/dist/assets/*",
+]

@@ -313,6 +313,29 @@ select:focus-visible {
   background: transparent;
 }
 
+.flowgraph-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  color: #ffffff;
+  border: 1px solid #3370ff;
+  border-radius: 9px;
+  background: #3370ff;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.flowgraph-action:hover {
+  border-color: #5d8bff;
+  background: #5d8bff;
+}
+
 .secondary-action,
 .primary-action {
   display: inline-flex;
@@ -3878,4 +3901,19 @@ body,
   .framework-picker {
     min-width: 132px;
   }
+}
+
+.flowmatrix-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: #f7f7f5;
+}
+
+.flowmatrix-overlay__frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #f7f7f5;
 }

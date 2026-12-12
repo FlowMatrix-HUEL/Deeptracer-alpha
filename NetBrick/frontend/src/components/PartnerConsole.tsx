@@ -23,6 +23,7 @@ declare global {
         getContext: () => Record<string, unknown>;
         onHighlight?: (target: PartnerTarget) => void;
         onJump?: (target: PartnerTarget) => void;
+        onCGraph?: (target: PartnerTarget) => void;
         onInsert?: (proposal: Record<string, unknown>) => boolean | void;
         onRun?: (action: Record<string, unknown>) => unknown;
         onDone?: () => void;
@@ -32,11 +33,13 @@ declare global {
   }
 }
 
+const PARTNER_ASSET_VERSION = "20261212-cgraph2";
+
 function ensurePartnerAssets(): HTMLScriptElement {
   if (!document.querySelector('link[data-partner-console="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/static/partner.css";
+    link.href = `/static/partner.css?v=${PARTNER_ASSET_VERSION}`;
     link.dataset.partnerConsole = "1";
     document.head.appendChild(link);
   }
@@ -45,7 +48,7 @@ function ensurePartnerAssets(): HTMLScriptElement {
   ) as HTMLScriptElement | null;
   if (existing) return existing;
   const script = document.createElement("script");
-  script.src = "/static/partner.js";
+  script.src = `/static/partner.js?v=${PARTNER_ASSET_VERSION}`;
   script.dataset.partnerConsole = "1";
   document.body.appendChild(script);
   return script;
@@ -85,8 +88,17 @@ function buildNetBrickContext() {
   };
 }
 
-export function PartnerDock() {
+interface PartnerDockProps {
+  onOpenCGraph?: (nodeId: string) => void;
+}
+
+export function PartnerDock({ onOpenCGraph }: PartnerDockProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const cgraphRef = useRef(onOpenCGraph);
+
+  useEffect(() => {
+    cgraphRef.current = onOpenCGraph;
+  }, [onOpenCGraph]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -108,6 +120,17 @@ export function PartnerDock() {
         getContext: buildNetBrickContext,
         onHighlight: selectPartnerTarget,
         onJump: selectPartnerTarget,
+        onCGraph: (target) => {
+          const state = useGraphStore.getState();
+          let nodeId = target?.nodeId ? String(target.nodeId) : "";
+          if (!nodeId && target?.stepIndex != null) {
+            nodeId = state.trace?.steps?.[Number(target.stepIndex)]?.node_id || "";
+          }
+          if (!nodeId) {
+            nodeId = state.selectedNodeId || "";
+          }
+          cgraphRef.current?.(nodeId);
+        },
       });
       window.__netbrickPartnerDock = instance;
     };

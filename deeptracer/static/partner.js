@@ -95,6 +95,16 @@
         const memoryButton = root.querySelector('[data-role="memory"]');
         const saveButton = root.querySelector('[data-role="save"]');
         const clearButton = root.querySelector('[data-role="clear"]');
+        if (typeof options.onCGraph === "function") {
+            const cgraphButton = el("button", null, "C 图");
+            cgraphButton.type = "button";
+            cgraphButton.title = "打开当前网络的 C 指针计算图";
+            cgraphButton.addEventListener("click", () => options.onCGraph({}));
+            root.querySelector(".partner-head").insertBefore(
+                cgraphButton,
+                clearButton
+            );
+        }
         const modeButtons = Array.from(root.querySelectorAll("[data-mode]"));
         const form = root.querySelector(".partner-composer");
         if (typeof options.onClose === "function") {
@@ -329,6 +339,16 @@
                     }));
                     row.appendChild(button);
                 }
+                if (ref.nodeId && typeof options.onCGraph === "function") {
+                    const cgraph = el("button", null, "C 图");
+                    cgraph.type = "button";
+                    cgraph.addEventListener("click", () => options.onCGraph({
+                        nodeId: ref.nodeId,
+                        line: ref.line,
+                        stepIndex: ref.stepIndex
+                    }));
+                    row.appendChild(cgraph);
+                }
                 container.appendChild(row);
             });
         }
@@ -362,6 +382,12 @@
                 button.type = "button";
                 button.addEventListener("click", () => callTarget(action.target));
                 buttons.appendChild(button);
+                if (action.target?.nodeId && typeof options.onCGraph === "function") {
+                    const cgraph = el("button", null, "C 图");
+                    cgraph.type = "button";
+                    cgraph.addEventListener("click", () => options.onCGraph(action.target));
+                    buttons.appendChild(cgraph);
+                }
             } else if (action.kind === "run") {
                 actionBody.textContent = "我可以跑这个变体，但由你决定什么时候跑。";
                 const button = el("button", null, "运行验证");

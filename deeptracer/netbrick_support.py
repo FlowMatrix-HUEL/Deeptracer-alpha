@@ -8,9 +8,11 @@ from pathlib import Path
 
 def get_netbrick_root(*, required: bool = False) -> Path | None:
     configured = os.getenv("DEEPTRACER_NETBRICK_ROOT")
+    bundle = Path(__file__).resolve().parent / "netbrick_bundle"
     candidates = [
         Path(configured).expanduser() if configured else None,
         Path(__file__).resolve().parents[1] / "NetBrick",
+        bundle,
         Path.home() / "NetBrick",
     ]
     for candidate in candidates:

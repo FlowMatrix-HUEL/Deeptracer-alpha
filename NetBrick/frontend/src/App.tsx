@@ -7,6 +7,7 @@ import {
 } from "react";
 import { BlockPalette } from "./components/BlockPalette";
 import { BottomPanel } from "./components/BottomPanel";
+import { FlowMatrixView } from "./components/FlowMatrixView";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { Icon } from "./components/Icons";
 import { ImportModal } from "./components/ImportModal";
@@ -60,8 +61,12 @@ export default function App() {
   const redo = useGraphStore((state) => state.redo);
   const generateCode = useGraphStore((state) => state.generateCode);
   const dirty = useGraphStore((state) => state.dirty);
+  const catalog = useGraphStore((state) => state.catalog);
+  const activeView = useGraphStore((state) => state.activeView);
   const [importOpen, setImportOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [flowOpen, setFlowOpen] = useState(false);
+  const [flowFocusNode, setFlowFocusNode] = useState<string | null>(null);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [leftWidth, setLeftWidth] = useState(262);
@@ -109,6 +114,7 @@ export default function App() {
       }
       if (event.key === "Escape") {
         setImportOpen(false);
+        setFlowOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -152,6 +158,10 @@ export default function App() {
       <Toolbar
         onOpenImport={() => setImportOpen(true)}
         onOpenPublish={() => setPublishOpen(true)}
+        onOpenFlowGraph={() => {
+          setFlowFocusNode(null);
+          setFlowOpen(true);
+        }}
       />
       <main
         className={`workspace ${leftCollapsed ? "workspace--left-collapsed" : ""} ${rightCollapsed ? "workspace--right-collapsed" : ""}`}
@@ -201,11 +211,37 @@ export default function App() {
         </div>
       )}
       {busy && initialized && <div className="busy-line" />}
+      <FlowMatrixView
+        open={flowOpen}
+        ir={ir}
+        catalog={catalog}
+        analysis={analysis}
+        focusNodeId={flowFocusNode}
+        view={{
+          kind: activeView.kind,
+          label: activeView.kind === "root" ? "根图" : activeView.label,
+        }}
+        onClose={() => {
+          setFlowOpen(false);
+          setFlowFocusNode(null);
+        }}
+      />
       {importOpen && <ImportModal onClose={() => setImportOpen(false)} />}
       {publishOpen && (
         <PublishCompositeModal onClose={() => setPublishOpen(false)} />
       )}
-      <PartnerDock />
+      <PartnerDock
+        onOpenCGraph={(nodeId) => {
+          setFlowFocusNode(
+            nodeId
+              ? nodeId.startsWith("t:")
+                ? nodeId
+                : `t:${nodeId}`
+              : null,
+          );
+          setFlowOpen(true);
+        }}
+      />
       <Toast />
     </div>
   );

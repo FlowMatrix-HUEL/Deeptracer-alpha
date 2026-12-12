@@ -7,6 +7,19 @@ setup(
     name="deeptracer",
     version="1.0.0",
     packages=find_packages(),
+    include_package_data=True,
+    package_data={
+        "deeptracer": [
+            "templates/*.html",
+            "static/*.css",
+            "static/*.js",
+            "static/fonts/*",
+            "netbrick_bundle/backend/*.py",
+            "netbrick_bundle/backend/data/*",
+            "netbrick_bundle/frontend/dist/*",
+            "netbrick_bundle/frontend/dist/assets/*",
+        ]
+    },
     install_requires = [
         "python-dotenv>=1.2.1",
         "objprint>=0.3.0",

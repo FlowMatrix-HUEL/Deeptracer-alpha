@@ -8,6 +8,7 @@ import { Icon } from "./Icons";
 interface ToolbarProps {
   onOpenImport: () => void;
   onOpenPublish: () => void;
+  onOpenFlowGraph: () => void;
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -28,7 +29,11 @@ function safeFilename(name: string): string {
   );
 }
 
-export function Toolbar({ onOpenImport, onOpenPublish }: ToolbarProps) {
+export function Toolbar({
+  onOpenImport,
+  onOpenPublish,
+  onOpenFlowGraph,
+}: ToolbarProps) {
   const ir = useGraphStore((state) => state.ir);
   const samples = useGraphStore((state) => state.samples);
   const analysis = useGraphStore((state) => state.analysis);
@@ -316,6 +321,15 @@ export function Toolbar({ onOpenImport, onOpenPublish }: ToolbarProps) {
         </button>
       </div>
 
+      <button
+        className="flowgraph-action"
+        type="button"
+        onClick={onOpenFlowGraph}
+        title="查看当前网络的 FlowMatrix C 指针计算图"
+      >
+        <Icon name="code" size={16} />
+        C 计算图
+      </button>
       <button
         className="secondary-action"
         type="button"

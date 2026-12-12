@@ -57,7 +57,18 @@ def _disable_html_cache(response):
 
 def _asset_version(static_path: str) -> str:
     versions = []
-    for filename in ("app.css", "app.js", "turtle.css", "turtle.js"):
+    for filename in (
+        "app.css",
+        "app.js",
+        "turtle.css",
+        "turtle.js",
+        "dashboard.css",
+        "dashboard.js",
+        "planet.js",
+        "flowmatrix.css",
+        "flowmatrix.js",
+        "flowmatrix_code.js",
+    ):
         candidate = os.path.join(static_path, filename)
         try:
             versions.append(str(os.stat(candidate).st_mtime_ns))
@@ -123,6 +134,24 @@ def create_app() -> FastAPI:
         if not candidate.is_file():
             raise HTTPException(status_code=404, detail="Asset not found.")
         return FileResponse(candidate)
+
+    @app.get("/netbrick/flowmatrix", include_in_schema=False)
+    async def flowmatrix_redirect():
+        return RedirectResponse(url="/netbrick/flowmatrix/", status_code=307)
+
+    @app.get("/netbrick/flowmatrix/", response_class=HTMLResponse, include_in_schema=False)
+    async def flowmatrix_page(request: Request):
+        return _disable_html_cache(
+            templates.TemplateResponse(
+                request=request,
+                name="flowmatrix.html",
+                context={"asset_version": _asset_version(static_path)},
+            )
+        )
+
+    @app.get("/flowmatrix", include_in_schema=False)
+    async def flowmatrix_short_redirect():
+        return RedirectResponse(url="/netbrick/flowmatrix/", status_code=307)
 
     @app.get("/turtle", include_in_schema=False)
     async def turtle_redirect():
