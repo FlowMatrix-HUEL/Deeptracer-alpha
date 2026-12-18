@@ -166,10 +166,19 @@
 
 .partner-modes {
     display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
     gap: 12px;
     padding: 5px 14px;
     color: #6b6b70;
     font-size: 10px;
+}
+
+.partner-modes__hint {
+    margin-left: auto;
+    color: #5f5f63;
+    font-size: 9.5px;
+    white-space: nowrap;
 }
 
 .partner-modes button {
@@ -382,6 +391,17 @@
 .partner-prompt {
     color: #8ab4f8;
     font-weight: 700;
+}
+
+.partner-mode-chip {
+    flex: 0 0 auto;
+    padding: 0 4px;
+    border: 1px solid rgba(138, 180, 248, 0.35);
+    border-radius: 3px;
+    color: #8ab4f8;
+    font-size: 10px;
+    line-height: 1.5;
+    white-space: nowrap;
 }
 
 .partner-input {

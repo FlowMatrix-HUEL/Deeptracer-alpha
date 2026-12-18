@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 
-WORKBENCHES = {"python", "turtle", "netbrick"}
+WORKBENCHES = {"python", "turtle", "netbrick", "oslab"}
 _DEFAULT_PROFILE = {
     "mode": "co-investigate",
     "hint_level": "H1",
@@ -118,7 +118,7 @@ def save_case(case: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("case must be an object")
     workbench = str(case.get("workbench") or "python").strip().lower()
     if workbench not in WORKBENCHES:
-        raise ValueError("workbench must be python, turtle, or netbrick")
+        raise ValueError("workbench must be python, turtle, netbrick, or oslab")
     title = str(case.get("title") or "").strip()
     if not title:
         raise ValueError("case title is required")

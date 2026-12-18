@@ -181,7 +181,17 @@ function renderTabs(state, ui) {
         io.hidden = ui.bottomTab !== "io";
     if (log)
         log.hidden = ui.bottomTab !== "log";
-    setText("bottomMeta", `t=${state.time} · ${state.logs.length} 条事件 · vim 内 :w 提交`);
+    const partnerPanel = document.getElementById("partnerInline");
+    const editorPanel = document.getElementById("editor");
+    const partnerOpen = Boolean(partnerPanel && !partnerPanel.hidden);
+    const editorOpen = Boolean(editorPanel && !editorPanel.hidden);
+    let bottomMeta = `t=${state.time} · ${state.logs.length} 条事件 · vim 内 :w 提交`;
+    if (partnerOpen) {
+        bottomMeta = editorOpen
+            ? `t=${state.time} · 思辨伙伴已挂起 · :q 返回伙伴`
+            : "思辨伙伴 · Shift+Tab 切换模式 · /exit 退出";
+    }
+    setText("bottomMeta", bottomMeta);
 }
 // ---------------------------------------------------------------------------
 function renderFileTree(state, ui) {

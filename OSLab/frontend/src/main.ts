@@ -1,6 +1,7 @@
 // OSLab 工作台交互：VS Code 式布局、终端内 Vim 编辑器、按需检查器。
 
 import {
+  checkSource,
   compareExperiments,
   fetchExamples,
   fetchState,
@@ -9,7 +10,7 @@ import {
 } from "./api.js";
 import { renderCompare, renderState, esc } from "./render.js";
 import type { UiState } from "./render.js";
-import type { CommandResult, Example, State } from "./types.js";
+import type { CommandResult, Example, Process, State } from "./types.js";
 
 function $<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -24,6 +25,47 @@ while r0 < 4:
     write(r0)
     r0 = r0 + 1
 `;
+
+interface PartnerTarget {
+  line?: number | null;
+  stepIndex?: number | null;
+  code?: string;
+  [key: string]: unknown;
+}
+
+interface PartnerAction {
+  kind?: string;
+  target?: PartnerTarget;
+  code?: string;
+  label?: string;
+  [key: string]: unknown;
+}
+
+interface PartnerConsoleOptions {
+  workbench: string;
+  getContext: () => Record<string, unknown>;
+  onHighlight?: (target: PartnerTarget | undefined) => void;
+  onJump?: (target: PartnerTarget | undefined) => void;
+  onInsert?: (proposal: PartnerAction) => boolean | void | Promise<boolean | void>;
+  onRun?: (action: PartnerAction) => unknown;
+  onClose?: () => void;
+}
+
+interface PartnerConsoleHandle {
+  element: HTMLElement;
+  focus: () => void;
+  setMode?: (mode: string) => void;
+  getMode?: () => string;
+}
+
+declare global {
+  interface Window {
+    createPartnerConsole?: (
+      mount: HTMLElement,
+      options: PartnerConsoleOptions,
+    ) => PartnerConsoleHandle;
+  }
+}
 
 type EditorMode = "normal" | "insert" | "command";
 
@@ -46,6 +88,7 @@ interface EditorState {
 let current: State | null = null;
 let examples: Example[] = [];
 let editor: EditorState | null = null;
+let partnerConsole: PartnerConsoleHandle | null = null;
 let pumpRunning = false;
 let pumpToken = 0;
 let refreshing = false;
@@ -193,7 +236,8 @@ function appendShell(text: string, cls = ""): void {
 
 function welcome(): void {
   appendShell(
-    "OSLab 终端 · 输入 help 查看命令\n" +
+    "终端 · 输入 help 查看命令\n" +
+      "deeptracer       在终端中打开思辨伙伴（Shift+Tab 切换模式 · /exit 退出）\n" +
       "vim [名字]      在终端内编辑源码（普通/插入/命令模式）\n" +
       "example 1       载入单进程样例（1 调度 / 2 缺页 / 2b 置换 / 3 死锁 A / 3b 死锁 B / 4 IO / 5 权限）\n" +
       "scenario sched  一键创建 3 个进程的调度场景；resource 资源阻塞；deadlock/banker/io\n" +
@@ -222,10 +266,12 @@ function renderEditor(): void {
   if (!editor) {
     container.hidden = true;
     term.classList.remove("is-editing");
+    syncBottomMeta();
     return;
   }
   container.hidden = false;
   term.classList.add("is-editing");
+  syncBottomMeta();
   const ed = editor;
   $("editorName").textContent = ed.name || "untitled";
   const modeLabel = ed.mode === "insert" ? "插入" : ed.mode === "command" ? "命令" : "普通";
@@ -313,15 +359,277 @@ function closeEditor(): void {
   editor = null;
   renderEditor();
   if (ui.bottomTab === "terminal") {
-    const scroll = $("termScroll");
-    scroll.scrollTop = scroll.scrollHeight;
-    $<HTMLInputElement>("shellInput").focus();
+    if (partnerIsOpen()) {
+      partnerConsole?.focus();
+    } else {
+      const scroll = $("termScroll");
+      scroll.scrollTop = scroll.scrollHeight;
+      $<HTMLInputElement>("shellInput").focus();
+    }
   }
   renderCurrent();
 }
 
 function renderCurrent(): void {
   if (current) renderState(current, ui);
+}
+
+// ---------------------------------------------------------------------------
+// 思辨伙伴（终端 deeptracer 命令）
+function activeProcess(): Process | null {
+  if (!current) return null;
+  const preferred = [ui.inspectorPid, current.selected_pid, current.running_pid].filter(
+    (pid): pid is number => typeof pid === "number",
+  );
+  for (const pid of preferred) {
+    const proc = current.processes.find((item) => item.pid === pid);
+    if (proc) return proc;
+  }
+  const live = current.processes.find(
+    (proc) => proc.state !== "terminated" && proc.state !== "zombie",
+  );
+  return live ?? current.processes[current.processes.length - 1] ?? null;
+}
+
+function processPcLine(proc: Process | null): number | null {
+  if (!proc) return null;
+  const instr = proc.instructions.find((item) => item.pc === proc.context.pc);
+  return instr && instr.line > 0 ? instr.line : null;
+}
+
+function partnerSourceInfo(): { source: string; name: string; proc: Process | null } {
+  const proc = activeProcess();
+  if (editor) {
+    return { source: editor.lines.join("\n"), name: editor.name || "untitled", proc };
+  }
+  if (proc?.source) {
+    return { source: proc.source, name: proc.name, proc };
+  }
+  const last = current?.processes[current.processes.length - 1];
+  if (last?.source) return { source: last.source, name: last.name, proc: last };
+  const sample = examples[0];
+  return { source: sample?.source ?? TEMPLATE, name: sample?.id ?? "untitled", proc };
+}
+
+function buildPartnerContext(): Record<string, unknown> {
+  const { source, name, proc } = partnerSourceInfo();
+  const state = current;
+  const pcLine = processPcLine(proc);
+  const cursor = editor
+    ? { line: editor.row + 1, col: editor.col + 1, mode: editor.mode }
+    : null;
+  return {
+    source,
+    name,
+    editorOpen: Boolean(editor),
+    cursor,
+    line: cursor?.line ?? pcLine ?? null,
+    time: state?.time ?? 0,
+    running_pid: state?.running_pid ?? null,
+    selected_pid: state?.selected_pid ?? null,
+    process: proc
+      ? {
+          pid: proc.pid,
+          name: proc.name,
+          state: proc.state,
+          priority: proc.priority,
+          quantum: proc.quantum,
+          remaining_slice: proc.remaining_slice,
+          pc: proc.context.pc,
+          pc_line: pcLine,
+          ir: proc.context.ir,
+          regs: proc.context.regs,
+          psw: proc.context.psw,
+          blocked_reason: proc.blocked_reason,
+          held: proc.held,
+          waiting: proc.waiting,
+          exit_code: proc.exit_code,
+        }
+      : null,
+    processes: (state?.processes ?? []).slice(0, 12).map((item) => ({
+      pid: item.pid,
+      name: item.name,
+      state: item.state,
+      priority: item.priority,
+      pc: item.context.pc,
+      remaining_slice: item.remaining_slice,
+      remaining: item.remaining,
+    })),
+    ready_queue: state?.ready_queue ?? [],
+    blocked_queue: state?.blocked_queue ?? [],
+    resource_wait: state?.resource_wait ?? [],
+    config: state?.config ?? {},
+    metrics: state
+      ? {
+          cpu_utilization: state.metrics.cpu_utilization,
+          avg_turnaround: state.metrics.avg_turnaround,
+          avg_weighted_turnaround: state.metrics.avg_weighted_turnaround,
+          context_switches: state.metrics.context_switches,
+          page_faults: state.metrics.page.faults,
+        }
+      : {},
+    logs: (state?.logs ?? []).slice(-15).map((log) => ({
+      time: log.time,
+      type: log.type,
+      message: log.message,
+      pid: log.pid,
+    })),
+  };
+}
+
+function partnerTargetLine(target: PartnerTarget | undefined): number | null {
+  if (!target || typeof target !== "object") return null;
+  const line = Number(target.line);
+  if (Number.isFinite(line) && line > 0) return Math.round(line);
+  if (target.stepIndex !== null && target.stepIndex !== undefined) {
+    const index = Number(target.stepIndex);
+    if (Number.isFinite(index)) {
+      const proc = activeProcess();
+      const instr =
+        proc?.instructions.find((item) => item.pc === index) ?? proc?.instructions[index];
+      if (instr && instr.line > 0) return instr.line;
+    }
+  }
+  return null;
+}
+
+function ensurePartnerEditor(): EditorState | null {
+  if (editor) return editor;
+  const info = partnerSourceInfo();
+  openEditor(info.name || "untitled", info.source);
+  return editor;
+}
+
+function revealPartnerTarget(target: PartnerTarget | undefined): void {
+  const line = partnerTargetLine(target);
+  if (line === null) {
+    toast("思辨伙伴没有给出可跳转的行号", "info");
+    return;
+  }
+  const ed = ensurePartnerEditor();
+  if (!ed) return;
+  ed.mode = "normal";
+  ed.command = "";
+  ed.pending = "";
+  ed.row = Math.max(0, Math.min(ed.lines.length - 1, line - 1));
+  ed.col = 0;
+  revealBottom();
+  setEditorStatus(`思辨伙伴：跳转到第 ${ed.row + 1} 行 · :q 返回思辨伙伴`, "ok");
+  $("editorLines")
+    .querySelector<HTMLElement>(".vim-line.is-current")
+    ?.scrollIntoView({ block: "center" });
+}
+
+function insertPartnerCode(proposal: PartnerAction): boolean {
+  const code = String(proposal?.code || "").replace(/\n$/, "");
+  if (!code.trim()) return false;
+  const ed = ensurePartnerEditor();
+  if (!ed) return false;
+  pushUndo();
+  const incoming = code.split("\n");
+  const requested = Number(proposal?.target?.line);
+  const insertAt =
+    Number.isFinite(requested) && requested > 0
+      ? Math.min(ed.lines.length, Math.max(0, Math.round(requested) - 1))
+      : ed.lines.length;
+  ed.lines.splice(insertAt, 0, ...incoming);
+  ed.dirty = true;
+  ed.mode = "normal";
+  ed.command = "";
+  ed.pending = "";
+  ed.row = Math.min(ed.lines.length - 1, insertAt);
+  ed.col = 0;
+  revealBottom();
+  setEditorStatus(`已插入示范代码（第 ${insertAt + 1} 行）· :w 提交 · :q 返回思辨伙伴`, "ok");
+  return true;
+}
+
+async function runPartnerVariant(action: PartnerAction): Promise<string> {
+  const code = String(action?.target?.code || action?.code || "");
+  if (!code.trim()) return "没有可验证的代码。";
+  try {
+    const result = await checkSource(code);
+    return result.message || `翻译通过：${result.instructions} 条 IR 指令`;
+  } catch (error) {
+    return `翻译失败：${(error as Error).message}`;
+  }
+}
+
+function partnerIsOpen(): boolean {
+  const panel = document.getElementById("partnerInline");
+  return Boolean(panel && !panel.hidden);
+}
+
+function syncBottomMeta(): void {
+  const meta = document.getElementById("bottomMeta");
+  if (!meta) return;
+  if (partnerIsOpen()) {
+    meta.textContent = editor
+      ? "vim 编辑 · :w 提交 · :q 返回思辨伙伴"
+      : "思辨伙伴 · Shift+Tab 切换模式 · /exit 退出";
+    return;
+  }
+  if (current) {
+    meta.textContent = `t=${current.time} · ${current.logs.length} 条事件 · vim 内 :w 提交`;
+  } else {
+    meta.textContent = "vim 内 :w 提交";
+  }
+}
+
+function openPartner(): void {
+  const panel = document.getElementById("partnerInline");
+  const mount = document.getElementById("partnerConsoleMount");
+  const term = document.getElementById("termView");
+  if (!panel || !mount || !term) {
+    appendShell("思辨伙伴组件未加载（缺少终端挂载点）\n", "is-err");
+    return;
+  }
+  if (!partnerConsole) {
+    if (typeof window.createPartnerConsole !== "function") {
+      appendShell("思辨伙伴组件未加载（缺少 partner.js）\n", "is-err");
+      return;
+    }
+    partnerConsole = window.createPartnerConsole(mount, {
+      workbench: "oslab",
+      getContext: buildPartnerContext,
+      onHighlight: revealPartnerTarget,
+      onJump: revealPartnerTarget,
+      onInsert: insertPartnerCode,
+      onRun: runPartnerVariant,
+      onClose: () => closePartner(),
+    });
+  }
+  if (editor) closeEditor();
+  panel.hidden = false;
+  term.classList.add("is-partner");
+  ui.bottomTab = "terminal";
+  layout.bottomHidden = false;
+  applyLayout();
+  applyBottomHeight(Math.max(bottomHeight, 340));
+  renderCurrent();
+  syncBottomMeta();
+  partnerConsole.focus();
+}
+
+function closePartner(announce = true): void {
+  const panel = document.getElementById("partnerInline");
+  const term = document.getElementById("termView");
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  term?.classList.remove("is-partner");
+  syncBottomMeta();
+  if (announce) {
+    appendShell("已退出思辨伙伴，回到终端。\n", "is-ok");
+  }
+  if (announce && ui.bottomTab === "terminal") {
+    if (editor) {
+      $("editor").focus();
+    } else {
+      $<HTMLInputElement>("shellInput").focus();
+      const scroll = $("termScroll");
+      scroll.scrollTop = scroll.scrollHeight;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -784,6 +1092,7 @@ function handleEditorKey(event: KeyboardEvent): void {
 // Shell
 async function runLine(line: string, echo = true): Promise<CommandResult | null> {
   if (!line.trim()) return null;
+  if (echo) closePartner(false);
   if (echo) appendShell(`$ ${line}\n`, "is-cmd");
   try {
     const result = await sendCommand(line);
@@ -820,9 +1129,36 @@ function resolveExample(spec: string): Example | null {
   return examples.find((item) => item.id === spec) ?? null;
 }
 
+const PARTNER_MODE_ALIASES: Record<string, string> = {
+  ask: "ask",
+  "提问": "ask",
+  "co-investigate": "co-investigate",
+  co: "co-investigate",
+  "共查": "co-investigate",
+  challenge: "challenge",
+  "反驳": "challenge",
+  reflect: "reflect",
+  "复述": "reflect",
+};
+
 function handleShellCommand(line: string): void {
   const trimmed = line.trim();
   if (!trimmed) return;
+  const partnerMatch = /^deeptracer(?:\s+(.+))?$/i.exec(trimmed);
+  if (partnerMatch) {
+    appendShell(`$ ${trimmed}\n`, "is-cmd");
+    openPartner();
+    const modeArg = partnerMatch[1]?.trim();
+    if (modeArg) {
+      const mode = PARTNER_MODE_ALIASES[modeArg.toLowerCase()];
+      if (mode) {
+        partnerConsole?.setMode?.(mode);
+      } else {
+        toast(`未知模式：${modeArg}（提问 / 共查 / 反驳 / 复述）`, "error");
+      }
+    }
+    return;
+  }
   const vimMatch = /^(?:vim|edit)(?:\s+(\S+))?$/.exec(trimmed);
   if (vimMatch) {
     openEditor(vimMatch[1] ?? "");
@@ -992,6 +1328,7 @@ function bindEvents(): void {
       ui.bottomTab = tab;
       renderCurrent();
       if (tab === "terminal" && editor) $("editor").focus();
+      else if (tab === "terminal" && partnerIsOpen()) partnerConsole?.focus();
       else if (tab === "terminal") $<HTMLInputElement>("shellInput").focus();
     });
   }
@@ -1135,6 +1472,7 @@ function bindEvents(): void {
     const row = (event.target as Element).closest<HTMLElement>(".fs-row");
     if (!row?.dataset.path) return;
     const path = row.dataset.path;
+    closePartner(false);
     revealBottom();
     ui.bottomTab = "terminal";
     if (row.dataset.type === "dir") {
@@ -1222,6 +1560,15 @@ function bindEvents(): void {
   const editorEl = $("editor");
   editorEl.addEventListener("keydown", handleEditorKey);
   editorEl.addEventListener("click", () => editorEl.focus());
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (!partnerIsOpen() || editor) return;
+    const panel = document.getElementById("partnerInline");
+    if (panel && !panel.contains(document.activeElement)) {
+      closePartner();
+    }
+  });
 
   window.addEventListener("beforeunload", () => stopPump());
 }

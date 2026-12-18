@@ -35,6 +35,12 @@ export function submitSource(payload) {
         body: JSON.stringify(payload),
     });
 }
+export function checkSource(source) {
+    return request("/api/oslab/check", {
+        method: "POST",
+        body: JSON.stringify({ source }),
+    });
+}
 export function fetchExamples() {
     return request("/api/oslab/examples");
 }

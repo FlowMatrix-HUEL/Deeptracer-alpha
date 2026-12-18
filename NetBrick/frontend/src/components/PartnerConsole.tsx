@@ -33,7 +33,7 @@ declare global {
   }
 }
 
-const PARTNER_ASSET_VERSION = "20261212-cgraph2";
+const PARTNER_ASSET_VERSION = "20261218-partner-keys";
 
 function ensurePartnerAssets(): HTMLScriptElement {
   if (!document.querySelector('link[data-partner-console="1"]')) {

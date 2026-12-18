@@ -61,6 +61,35 @@ def test_rr_timer_preempts_and_processes_finish():
     assert kernel.metrics()["context_switches"] > 0
 
 
+def test_rr_time_slice_rotation_has_no_idle_gap():
+    kernel = Kernel()
+    kernel.set_quantum(2)
+    source = "r0 = 0\nwhile r0 < 6:\n    r0 = r0 + 1\n"
+    kernel.create_process(source, name="A")
+    kernel.create_process(source, name="B")
+
+    # 时间片在第 2 拍结束时到期，第 3 拍应立刻由 B 接替，而不是空出一拍
+    kernel.step(2)
+    state = kernel.state()
+    assert state["running_pid"] == 2
+    assert state["ready_queue"] == [1]
+    assert kernel.counts["timer"] == 1
+
+    kernel.step(10)
+    gantt = kernel.gantt()
+    for tick in range(kernel.time):
+        running = [
+            row["pid"]
+            for row in gantt
+            if any(
+                segment["state"] == "running"
+                and segment["start"] <= tick < segment["end"]
+                for segment in row["segments"]
+            )
+        ]
+        assert len(running) == 1, (tick, running)
+
+
 def test_priority_preemption_and_scheduler_switch():
     kernel = Kernel()
     kernel.set_sched("priority")
@@ -128,7 +157,7 @@ def test_filesystem_hardlink_permissions_and_index_limit():
     fcb = fs.fcbs[fs.files["/readme.txt"]]
     assert fcb.links == 2
     fs.unlink("/readme.txt")
-    assert fs.read_file("/home/rl.txt", "/")[0].startswith("OSLab")
+    assert fs.read_file("/home/rl.txt", "/")[0].startswith("操作系统")
     fs.unlink("/home/rl.txt")
     assert fcb.fid not in fs.fcbs
 
@@ -293,6 +322,27 @@ def test_oslab_http_api():
     assert command.status_code == 200
     assert command.json()["ok"] is True
 
+    checked = asyncio.run(
+        request(
+            "POST",
+            "/api/oslab/check",
+            json={"source": EXAMPLES_BY_ID["sched"]["source"]},
+        )
+    )
+    assert checked.status_code == 200
+    assert checked.json()["ok"] is True
+    assert checked.json()["instructions"] > 0
+
+    bad = asyncio.run(
+        request("POST", "/api/oslab/check", json={"source": "print(1)"})
+    )
+    assert bad.status_code == 400
+
     page = asyncio.run(request("GET", "/oslab/"))
     assert page.status_code == 200
-    assert "OSLab" in page.text
+    assert "os-app" in page.text
+    assert "partnerConsoleMount" in page.text
+    assert "partnerInline" in page.text
+    assert "partner.js" in page.text
+    assert "partnerDrawer" not in page.text
+    assert "408 操作系统调试模拟器" not in page.text

@@ -113,7 +113,7 @@ class FileSystem:
     def _init_demo_tree(self) -> None:
         for path in ("/home", "/tmp", "/etc"):
             self.dirs.add(path)
-        self.create_file("/readme.txt", content="OSLab 408 操作系统实验台\n", perm="rw")
+        self.create_file("/readme.txt", content="操作系统实验台\n", perm="rw")
         self.create_file("/secret.txt", content="classified: 仅写不可读\n", perm="w")
         self.create_file("/home/demo.txt", content="hello 408\n", perm="rw")
 

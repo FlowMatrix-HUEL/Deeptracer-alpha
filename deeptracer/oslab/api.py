@@ -24,6 +24,10 @@ class SourcePayload(BaseModel):
     quantum: int | None = Field(default=None, ge=1, le=1000)
 
 
+class CheckPayload(BaseModel):
+    source: str = Field(min_length=1, max_length=20000)
+
+
 class ComparePayload(BaseModel):
     kind: str = Field(pattern="^(sched|replacer)$")
     source: str = Field(min_length=1, max_length=20000)
@@ -58,6 +62,14 @@ def oslab_source(payload: SourcePayload) -> dict[str, Any]:
             priority=payload.priority,
             quantum=payload.quantum,
         )
+    except KernelError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/check", summary="验证源码能否翻译为 IR（不创建进程）")
+def oslab_check(payload: CheckPayload) -> dict[str, Any]:
+    try:
+        return get_service().check_source(payload.source)
     except KernelError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

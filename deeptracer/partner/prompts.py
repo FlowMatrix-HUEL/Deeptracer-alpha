@@ -93,6 +93,58 @@ def _format_turtle_context(context: dict[str, Any]) -> str:
     )
 
 
+def _numbered_source(source: str, limit: int = 120) -> str:
+    lines = source.splitlines()
+    shown = lines[:limit]
+    numbered = [f"{index + 1:>3} | {line}" for index, line in enumerate(shown)]
+    if len(lines) > limit:
+        numbered.append(f"...（其余 {len(lines) - limit} 行省略）")
+    return "\n".join(numbered)
+
+
+def _format_oslab_context(context: dict[str, Any]) -> str:
+    source = _truncate(context.get("source"), 6000)
+    process = context.get("process") or {}
+    cursor = context.get("cursor") or {}
+    state = {
+        "time": context.get("time"),
+        "running_pid": context.get("running_pid"),
+        "selected_pid": context.get("selected_pid"),
+        "editor": {
+            "open": bool(context.get("editorOpen")),
+            "name": context.get("name") or "",
+            "cursor": cursor,
+        },
+        "process": process,
+        "processes": context.get("processes") or [],
+        "queues": {
+            "ready": context.get("ready_queue") or [],
+            "blocked": context.get("blocked_queue") or [],
+            "resource_wait": context.get("resource_wait") or [],
+        },
+        "config": context.get("config") or {},
+        "metrics": context.get("metrics") or {},
+    }
+    logs = context.get("logs") or []
+    return "\n".join(
+        [
+            "工作台：操作系统调试（简化指令集模拟器，源码行号从 1 开始）",
+            "当前源码（行号 | 代码）：",
+            _numbered_source(source) if source else "（空）",
+            "当前状态（进程 / 队列 / 调度配置 / 指标）：",
+            _json(state, 2600),
+            "最近日志：",
+            _json(logs[-12:], 1600),
+            "可用动作：highlight / jump 指向源码行（target 为 {\"type\":\"line\",\"line\":N}，"
+            "也可用 stepIndex 表示指令/PC 下标）；run 翻译并验证变体源码；"
+            "propose_code 生成最小示范代码，target.line 为 1 起始插入行（缺省追加到末尾）。",
+            "源码语法限制：只用 r0~r3 寄存器、+ - * / 与比较、if/while 缩进，"
+            "内置函数 sleep([n])、write(x)、getpid()、acquire(id)、release(id)；"
+            "不要使用 print、字符串、列表等 Python 语法。",
+        ]
+    )
+
+
 def _format_netbrick_context(context: dict[str, Any]) -> str:
     graph = context.get("graph") or {}
     trace = context.get("trace") or {}
@@ -122,6 +174,8 @@ def build_partner_system_prompt(
         artifact = _format_turtle_context(context)
     elif workbench == "netbrick":
         artifact = _format_netbrick_context(context)
+    elif workbench == "oslab":
+        artifact = _format_oslab_context(context)
     else:
         artifact = _format_python_context(context)
 

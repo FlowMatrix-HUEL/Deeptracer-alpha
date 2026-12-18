@@ -74,22 +74,6 @@ button, input, select, textarea { font-family: inherit; }
 }
 .os-back:hover { color: #fff; }
 
-.os-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.os-brand__mark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: #5dc09c;
-  color: #082c21;
-  font-weight: 800;
-  font-size: 11px;
-  flex: 0 0 auto;
-}
-.os-brand__name { font-weight: 800; font-size: 14px; letter-spacing: 0.02em; }
-.os-brand__sub { color: #8aa4bd; font-size: 10.5px; white-space: nowrap; }
-
 .os-statuschips { display: flex; gap: 5px; flex-wrap: nowrap; overflow: hidden; min-width: 0; }
 .os-chip {
   display: inline-flex;
@@ -706,8 +690,25 @@ button, input, select, textarea { font-family: inherit; }
 }
 .os-shell-input::selection { background: #2b4a61; }
 
-/* Vim 编辑器：占满终端面板 */
-.os-term.is-editing .os-term__scroll { display: none; }
+/* Vim 编辑器 / 思辨伙伴：占满终端面板 */
+.os-term.is-editing .os-term__scroll,
+.os-term.is-partner .os-term__scroll { display: none; }
+.os-term.is-editing .os-partner-inline { display: none !important; }
+.os-partner-inline {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--os-term-bg);
+}
+.os-partner-inline[hidden] { display: none !important; }
+.os-partner-inline__mount {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.os-partner-inline__mount > .partner-console { flex: 1 1 auto; min-height: 0; }
 .os-editor { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; outline: none; background: var(--os-term-bg); }
 .os-editor[hidden] { display: none; }
 .os-editor__bar {
@@ -923,7 +924,6 @@ button, input, select, textarea { font-family: inherit; }
   .os-deadlock__side { flex: 1 1 auto; }
   .os-io__main { grid-template-columns: 1fr; }
   .os-cpu-regs { max-width: none; }
-  .os-brand__name { display: none; }
   .os-statuschips { display: none; }
 }
 

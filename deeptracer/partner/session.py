@@ -211,6 +211,30 @@ def _fallback_text(workbench: str, context: dict[str, Any]) -> str:
             "我现在没有连接模型，但我们可以先用证据。先选中一个节点，"
             "说说你预期它的输出 Shape 是多少？"
         )
+    if workbench == "oslab":
+        process = context.get("process") if isinstance(context.get("process"), dict) else {}
+        cursor = context.get("cursor") if isinstance(context.get("cursor"), dict) else {}
+        line = cursor.get("line") or process.get("pc_line") or context.get("line")
+        pid = process.get("pid")
+        if line and pid:
+            return (
+                f"我现在没有连接模型，但我们可以先用证据。P{pid} 当前在第 {line} 行对应的指令附近："
+                "你预期这条指令执行后 CPU / 队列会怎样变化？"
+            )
+        if line:
+            return (
+                f"我现在没有连接模型，但我们可以先用证据。先看第 {line} 行："
+                "你预期执行后会发生什么？"
+            )
+        if pid:
+            return (
+                f"我现在没有连接模型，但我们可以先用证据。先看 P{pid} 的状态，"
+                "你预期下一拍谁会运行？"
+            )
+        return (
+            "我现在没有连接模型，但我们可以先用证据。"
+            "先说说你预期的进程状态或调度顺序？"
+        )
     trace = context.get("trace") or {}
     line = trace.get("line") or (context.get("selection") or {}).get("line")
     if line:
@@ -245,6 +269,23 @@ def _fallback_actions(workbench: str, context: dict[str, Any]) -> list[dict[str,
                     "kind": "highlight",
                     "target": {"type": "node", "nodeId": last.get("node_id")},
                     "label": "看这个节点",
+                }
+            )
+        return actions
+    if workbench == "oslab":
+        process = context.get("process") if isinstance(context.get("process"), dict) else {}
+        cursor = context.get("cursor") if isinstance(context.get("cursor"), dict) else {}
+        line = cursor.get("line") or process.get("pc_line") or context.get("line")
+        try:
+            line_number = int(line)
+        except (TypeError, ValueError):
+            line_number = 0
+        if line_number > 0:
+            actions.append(
+                {
+                    "kind": "highlight",
+                    "target": {"type": "line", "line": line_number},
+                    "label": "看这一行",
                 }
             )
         return actions
@@ -340,8 +381,11 @@ def stream_partner_events(payload: dict[str, Any]) -> Iterable[str]:
         return
 
     workbench = str(payload.get("workbench") or "python").strip().lower()
-    if workbench not in {"python", "turtle", "netbrick"}:
-        yield _event("error", {"message": "workbench must be python, turtle, or netbrick"})
+    if workbench not in {"python", "turtle", "netbrick", "oslab"}:
+        yield _event(
+            "error",
+            {"message": "workbench must be python, turtle, netbrick, or oslab"},
+        )
         return
 
     mode = str(payload.get("mode") or "co-investigate").strip().lower()

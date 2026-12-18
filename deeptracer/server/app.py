@@ -71,6 +71,8 @@ def _asset_version(static_path: str) -> str:
         "flowmatrix.js",
         "flowmatrix_code.js",
         "oslab.css",
+        "partner.css",
+        "partner.js",
     ):
         candidate = os.path.join(static_path, filename)
         try:

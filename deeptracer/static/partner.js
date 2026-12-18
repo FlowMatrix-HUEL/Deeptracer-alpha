@@ -17,6 +17,21 @@
         reflect: "复述"
     };
 
+    const MODE_ORDER = ["ask", "co-investigate", "challenge", "reflect"];
+
+    const MODE_ALIASES = {
+        ask: "ask",
+        "提问": "ask",
+        "co-investigate": "co-investigate",
+        co: "co-investigate",
+        investigate: "co-investigate",
+        "共查": "co-investigate",
+        challenge: "challenge",
+        "反驳": "challenge",
+        reflect: "reflect",
+        "复述": "reflect"
+    };
+
     const ACTION_LABELS = {
         evidence: "证据",
         highlight: "看这里",
@@ -51,6 +66,8 @@
             lastAssistant: "",
             memoryRoot: "",
             cases: [],
+            exitArmedAt: 0,
+            exitTimer: 0,
             logEl: null,
             inputEl: null,
             sendEl: null,
@@ -74,10 +91,12 @@
                 <button type="button" data-mode="co-investigate" class="is-active">共查</button>
                 <button type="button" data-mode="challenge">反驳</button>
                 <button type="button" data-mode="reflect">复述</button>
+                <span class="partner-modes__hint">Shift+Tab 切换 · /exit 退出</span>
             </div>
             <div class="partner-log" data-role="log" aria-live="polite"></div>
             <form class="partner-composer">
                 <span class="partner-prompt">›</span>
+                <span class="partner-mode-chip" data-role="modechip" title="按 Shift+Tab 切换模式">共查</span>
                 <input class="partner-input" data-role="input" autocomplete="off"
                        placeholder="说说你卡在哪…" aria-label="思辨伙伴输入">
                 <button class="partner-send" data-role="send" type="submit">发送</button>
@@ -91,6 +110,7 @@
         state.sendEl = root.querySelector('[data-role="send"]');
         state.statusEl = root.querySelector('[data-role="status"]');
         state.footEl = root.querySelector('[data-role="foot"]');
+        const modeChip = root.querySelector('[data-role="modechip"]');
 
         const memoryButton = root.querySelector('[data-role="memory"]');
         const saveButton = root.querySelector('[data-role="save"]');
@@ -108,9 +128,10 @@
         const modeButtons = Array.from(root.querySelectorAll("[data-mode]"));
         const form = root.querySelector(".partner-composer");
         if (typeof options.onClose === "function") {
-            const closeButton = el("button", null, "关闭");
+            const closeButton = el("button", null, "退出");
             closeButton.type = "button";
-            closeButton.addEventListener("click", options.onClose);
+            closeButton.title = "退出思辨伙伴（/exit）";
+            closeButton.addEventListener("click", () => requestExit());
             root.querySelector(".partner-head").appendChild(closeButton);
         }
 
@@ -139,13 +160,25 @@
                 `${state.hintLevel} · ${MODE_LABELS[state.mode] || state.mode} · ${memoryText}`;
         }
 
-        function setMode(mode) {
-            if (!MODE_LABELS[mode]) return;
+        function setMode(mode, { announce = false } = {}) {
+            if (!MODE_LABELS[mode]) return false;
+            const changed = state.mode !== mode;
             state.mode = mode;
             modeButtons.forEach(button => {
                 button.classList.toggle("is-active", button.dataset.mode === mode);
             });
+            if (modeChip) modeChip.textContent = MODE_LABELS[mode];
             updateFoot();
+            if (announce && changed) {
+                appendMeta(`模式：${MODE_LABELS[mode]}（Shift+Tab 切换）`);
+            }
+            return true;
+        }
+
+        function cycleMode(delta = 1) {
+            const index = MODE_ORDER.indexOf(state.mode);
+            const next = MODE_ORDER[(index + delta + MODE_ORDER.length) % MODE_ORDER.length];
+            setMode(next, { announce: true });
         }
 
         function callTarget(target) {
@@ -206,6 +239,19 @@
                 }
                 if (state.workbench === "netbrick") {
                     appendMeta("NetBrick 的变体请在“结构追踪”里推演；我不会替你直接改图。");
+                    return;
+                }
+                if (state.workbench === "oslab") {
+                    const response = await fetch("/api/oslab/check", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ source: code })
+                    });
+                    const payload = await response.json();
+                    if (!response.ok) {
+                        throw new Error(payload.detail || `HTTP ${response.status}`);
+                    }
+                    appendMeta(payload.message || `翻译通过：${payload.instructions ?? 0} 条 IR 指令。`);
                     return;
                 }
                 const response = await fetch("/api/run", {
@@ -590,6 +636,197 @@
             if (trailing) handleRaw(trailing);
         }
 
+        function requestExit() {
+            if (typeof options.onClose === "function") {
+                options.onClose();
+                return true;
+            }
+            appendMeta("当前环境没有可关闭的界面；输入 /clear 可以清空对话。");
+            return false;
+        }
+
+        function armOrExit(label) {
+            const now = Date.now();
+            if (now - state.exitArmedAt <= 2000) {
+                state.exitArmedAt = 0;
+                window.clearTimeout(state.exitTimer);
+                requestExit();
+                return;
+            }
+            state.exitArmedAt = now;
+            window.clearTimeout(state.exitTimer);
+            state.exitTimer = window.setTimeout(() => {
+                state.exitArmedAt = 0;
+            }, 2000);
+            appendMeta(`${label}：再按一次退出思辨伙伴。`);
+        }
+
+        function interruptOrExit() {
+            if (state.streaming) {
+                if (state.controller) state.controller.abort();
+                return;
+            }
+            if (state.inputEl.value) {
+                state.inputEl.value = "";
+                state.exitArmedAt = 0;
+                return;
+            }
+            armOrExit("Ctrl+C");
+        }
+
+        function clearConversation() {
+            state.messages = [];
+            state.lastUser = "";
+            state.lastAssistant = "";
+            state.exitArmedAt = 0;
+            state.logEl.innerHTML = "";
+            welcome();
+        }
+
+        function handleLocalCommand(raw) {
+            const trimmed = raw.trim();
+            const lower = trimmed.toLowerCase();
+            if (!trimmed.startsWith("/")) {
+                if (["exit", "quit", ":q", ":quit"].includes(lower)) {
+                    requestExit();
+                    return true;
+                }
+                return false;
+            }
+            const parts = trimmed.split(/\s+/);
+            const name = parts[0].toLowerCase();
+            const arg = parts.slice(1).join(" ").trim();
+            if (["/exit", "/quit", "/close", "/q"].includes(name)) {
+                requestExit();
+                return true;
+            }
+            if (name === "/help") {
+                appendLine("user", trimmed);
+                appendMeta(
+                    "可用命令：\n" +
+                    "  /mode [提问|共查|反驳|复述]  切换模式（无参数则循环；也可 Shift+Tab）\n" +
+                    "  /ask /co /challenge /reflect  直接切到对应模式\n" +
+                    "  /exit  退出思辨伙伴（Esc / Ctrl+D / 空输入连按两次 Ctrl+C）\n" +
+                    "  /clear  清空当前对话\n" +
+                    "  /memory  查看本地记忆档案\n" +
+                    "  /save  保存最近一轮为档案\n" +
+                    "  /stop  停止当前生成\n" +
+                    "  /help  显示本帮助"
+                );
+                return true;
+            }
+            if (name === "/clear") {
+                clearConversation();
+                return true;
+            }
+            if (name === "/memory") {
+                appendLine("user", trimmed);
+                void loadMemory();
+                return true;
+            }
+            if (name === "/save") {
+                appendLine("user", trimmed);
+                saveLastCase();
+                return true;
+            }
+            if (name === "/stop") {
+                if (state.streaming && state.controller) {
+                    state.controller.abort();
+                } else {
+                    appendLine("user", trimmed);
+                    appendMeta("当前没有正在生成的回复。");
+                }
+                return true;
+            }
+            if (name === "/modes") {
+                appendLine("user", trimmed);
+                appendMeta(
+                    `当前模式：${MODE_LABELS[state.mode]}；可选：` +
+                    MODE_ORDER.map(key => MODE_LABELS[key]).join(" / ") +
+                    "。Shift+Tab 循环切换。"
+                );
+                return true;
+            }
+            if (name === "/mode") {
+                appendLine("user", trimmed);
+                if (!arg) {
+                    cycleMode(1);
+                    return true;
+                }
+                const direction = arg.toLowerCase();
+                if (direction === "next") {
+                    cycleMode(1);
+                    return true;
+                }
+                if (direction === "prev" || direction === "previous") {
+                    cycleMode(-1);
+                    return true;
+                }
+                const mode = MODE_ALIASES[direction];
+                if (!mode) {
+                    appendError(`未知模式：${arg}。可用：提问 / 共查 / 反驳 / 复述。`);
+                    return true;
+                }
+                setMode(mode, { announce: true });
+                return true;
+            }
+            const directModes = {
+                "/ask": "ask",
+                "/co": "co-investigate",
+                "/co-investigate": "co-investigate",
+                "/challenge": "challenge",
+                "/reflect": "reflect"
+            };
+            if (directModes[name]) {
+                appendLine("user", trimmed);
+                setMode(directModes[name], { announce: true });
+                return true;
+            }
+            appendLine("user", trimmed);
+            appendError(`未知命令：${name}。输入 /help 查看可用命令。`);
+            return true;
+        }
+
+        root.addEventListener("keydown", event => {
+            if (event.key === "Tab" && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                event.preventDefault();
+                cycleMode(1);
+                return;
+            }
+            if (event.key === "Escape") {
+                if (event.defaultPrevented) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (state.streaming) {
+                    if (state.controller) state.controller.abort();
+                } else {
+                    requestExit();
+                }
+                return;
+            }
+            if (
+                event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey &&
+                event.key.toLowerCase() === "c"
+            ) {
+                const selection = window.getSelection ? String(window.getSelection() || "") : "";
+                const inputSelection =
+                    document.activeElement === state.inputEl &&
+                    state.inputEl.selectionStart !== state.inputEl.selectionEnd;
+                if (selection || inputSelection) return;
+                event.preventDefault();
+                interruptOrExit();
+                return;
+            }
+            if (
+                event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey &&
+                event.key.toLowerCase() === "d"
+            ) {
+                if (state.streaming || state.inputEl.value) return;
+                event.preventDefault();
+                requestExit();
+            }
+        });
+
         async function send() {
             if (state.streaming) {
                 if (state.controller) state.controller.abort();
@@ -597,7 +834,12 @@
             }
             const question = state.inputEl.value.trim();
             if (!question) return;
+            if (handleLocalCommand(question)) {
+                state.inputEl.value = "";
+                return;
+            }
             state.inputEl.value = "";
+            state.exitArmedAt = 0;
             state.lastUser = question;
             state.lastAssistant = "";
             state.sawProposeCode = false;
@@ -669,13 +911,7 @@
         });
         memoryButton.addEventListener("click", () => void loadMemory());
         saveButton.addEventListener("click", saveLastCase);
-        clearButton.addEventListener("click", () => {
-            state.messages = [];
-            state.lastUser = "";
-            state.lastAssistant = "";
-            state.logEl.innerHTML = "";
-            welcome();
-        });
+        clearButton.addEventListener("click", clearConversation);
 
         function appendLogo() {
             const logo = el("pre", "partner-logo");
@@ -685,7 +921,7 @@
 
         function welcome() {
             appendLogo();
-            appendMeta("我在这儿。先说说你卡在哪；也可以选上面的模式。");
+            appendMeta("我在这儿。先说说你卡在哪；Shift+Tab 切换模式，/exit 或 Esc 退出，/help 查看命令。");
             updateFoot();
         }
 
@@ -695,12 +931,9 @@
             element: root,
             send,
             focus: () => state.inputEl.focus(),
-            clear: () => {
-                state.messages = [];
-                state.logEl.innerHTML = "";
-                welcome();
-            },
+            clear: clearConversation,
             setMode,
+            cycleMode,
             getMode: () => state.mode,
             injectAction: appendAction
         };
@@ -824,11 +1057,11 @@
                 open();
                 return;
             }
-            if (command === "exit" || command === "/exit") {
+            if (["exit", "/exit", "quit", "/quit", ":q", ":quit"].includes(command)) {
                 close();
                 return;
             }
-            if (command === "help") {
+            if (command === "help" || command === "/help") {
                 hint.textContent = "deeptracer / exit / help";
                 return;
             }

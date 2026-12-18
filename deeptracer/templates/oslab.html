@@ -3,18 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OSLab · 408 操作系统调试模拟器</title>
+  <title>操作系统调试</title>
   <link rel="stylesheet" href="{{ url_for('static', path='oslab.css') }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='partner.css') }}?v={{ asset_version }}">
 </head>
 <body>
   <div class="os-app" id="app">
     <header class="os-topbar">
       <a class="os-back" href="/" title="返回 DeepTracer">← DEEPTRACER</a>
-      <div class="os-brand">
-        <span class="os-brand__mark">OS</span>
-        <span class="os-brand__name">OSLab</span>
-        <span class="os-brand__sub">408 操作系统调试模拟器</span>
-      </div>
       <div class="os-statuschips" aria-label="系统状态">
         <span class="os-chip"><b>t</b><span id="hdrTime">0</span></span>
         <span class="os-chip"><b>调度</b><span id="hdrSched">RR</span></span>
@@ -243,6 +239,9 @@
             <div class="os-editor__lines" id="editorLines"></div>
             <div class="os-editor__status" id="editorStatus"></div>
           </div>
+          <div class="os-partner-inline" id="partnerInline" hidden>
+            <div class="os-partner-inline__mount" id="partnerConsoleMount"></div>
+          </div>
         </div>
 
         <div class="os-io" id="ioView" hidden>
@@ -277,6 +276,7 @@
     </div>
   </div>
 
+  <script src="{{ url_for('static', path='partner.js') }}?v={{ asset_version }}" defer></script>
   <script type="module" src="/oslab-assets/main.js?v={{ oslab_version }}"></script>
 </body>
 </html>

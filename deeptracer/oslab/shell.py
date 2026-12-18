@@ -10,7 +10,7 @@ from .kernel import Kernel, KernelError
 from .model import ProcState
 from .scenarios import scenario_table
 
-HELP_TEXT = """OSLab Shell —— 408 操作系统调试命令
+HELP_TEXT = """Shell —— 操作系统调试命令
 
 文件系统：ls [路径]  cd 路径  mkdir 路径  rm 路径  cat 文件
           open 文件 [r|w|rw]  read fd [n]  write fd 内容  close fd
@@ -29,9 +29,11 @@ HELP_TEXT = """OSLab Shell —— 408 操作系统调试命令
 状态：    stat  snapshot save [名字]  snapshot load 名字  clearlog  reset
 其他：    help  quit
 
-编辑器（终端内，前端提供）：vim [名字]  example 1  clear
+编辑器（终端内，前端提供）：vim [名字]  example 1  clear  deeptracer [模式]（终端内思辨伙伴）
   Vim：i 插入 / Esc 普通 / :w 提交为新进程 / :wq 提交并退出 / :q 退出 / :e 1 载入样例
   普通模式：h j k l 移动，dd 删除行，u 撤销，gg/G 首尾行
+  思辨伙伴：Shift+Tab 循环模式（提问/共查/反驳/复述）；/mode [模式] 切换；/help 查看命令
+            退出：/exit、/quit、Esc、Ctrl+D、空输入连按两次 Ctrl+C
 
 内置实验样例（example 1 等载入）：
   1 调度实验  2 缺页中断  2b 页面置换压力  3 死锁场景 A  3b 死锁场景 B

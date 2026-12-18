@@ -77,6 +77,8 @@ class Kernel:
         self.last_bp: tuple[int, int] | None = None
         self.bp_hit: dict[str, Any] | None = None
         self.idle_logged = False
+        # 指令执行在本拍结束时生效：状态迁移/完成时间按 now+1 记录，避免甘特图出现空拍
+        self._event_time: int | None = None
 
         self.mem = MemoryManager()
         self.mem.pcb_lookup = self._find_pcb
@@ -112,8 +114,11 @@ class Kernel:
         self.logs.clear()
         self._log("system", "日志已清空")
 
+    def _event_stamp(self) -> int:
+        return self._event_time if self._event_time is not None else self.time
+
     def _set_state(self, pcb: PCB, state: ProcState) -> None:
-        pcb.set_state(state, self.time)
+        pcb.set_state(state, self._event_stamp())
 
     def _live(self) -> list[PCB]:
         return [
@@ -285,7 +290,7 @@ class Kernel:
         woken = self.res.unregister_process(pcb)
         self._apply_wake(woken)
         self.mem.free_process(pid)
-        pcb.finish = self.time
+        pcb.finish = self._event_stamp()
         pcb.exit_code = code
         pcb.blocked_reason = ""
         pcb.sleep_until = None
@@ -418,6 +423,7 @@ class Kernel:
         self._wake_sleepers(now)
         self._dispatch()
 
+        ready_during_tick: list[int] = []
         if self.running_pid is None:
             self.idle_ticks += 1
             if not self.idle_logged:
@@ -425,13 +431,26 @@ class Kernel:
                 self.idle_logged = True
         else:
             self.idle_logged = False
-            self._execute(self.running_pid)
+            ready_during_tick = [
+                pid
+                for pid in self.ready
+                if pid in self.processes and self.processes[pid].state == ProcState.READY
+            ]
+            self._event_time = now + 1
+            try:
+                self._execute(self.running_pid)
+            finally:
+                self._event_time = None
 
         self.time += 1
-        for pid in self.ready:
+        for pid in ready_during_tick:
             pcb = self.processes.get(pid)
             if pcb is not None and pcb.state == ProcState.READY:
                 pcb.wait_time += 1
+        # 时间片用完/阻塞/退出都发生在拍边界：立刻调度下一个就绪进程，
+        # 不把 CPU 空置一拍（否则 RR 轮换时甘特图会出现 1 拍空洞）。
+        if self.running_pid is None:
+            self._dispatch()
         return {"done": self._all_done()}
 
     def _deliver_io(self, now: int) -> None:
@@ -492,7 +511,7 @@ class Kernel:
         self.last_interrupt = {
             "vector": vector,
             "kind": kind,
-            "time": self.time,
+            "time": self._event_stamp(),
             "pid": pid,
             "depth": len(self.interrupt_stack),
             "name": VECTOR_NAMES.get(vector, "中断"),

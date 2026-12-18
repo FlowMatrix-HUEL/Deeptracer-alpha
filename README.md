@@ -17,7 +17,7 @@ DeepTracer is a local Python analysis workbench for learning, teaching, and ligh
 - **AI Q&A and agents**: OpenAI-compatible integration with a complete local-only mode.
 - **Turtle**: keyboard drawing, step execution, variable inspection, task feedback, linked code views, and local exports.
 - **NetBrick**: drag-and-drop deep-learning model learning, shape inference, and PyTorch/Paddle code generation.
-- **OSLab**: a 408 operating-systems debugger with process/interrupt tracing, scheduling Gantt charts, contiguous/paging/segmentation memory, page replacement, file system, I/O interrupts, deadlock RAG, step-by-step banker's algorithm, and a debug shell.
+- **OSLab**: an operating-systems debugger with process/interrupt tracing, scheduling Gantt charts, contiguous/paging/segmentation memory, page replacement, file system, I/O interrupts, deadlock RAG, step-by-step banker's algorithm, and a debug shell.
 
 ## Quick Start
 
@@ -35,7 +35,7 @@ Choose **Start DeepTracer Web** from the Rich terminal menu, then open:
 http://127.0.0.1:8000
 ```
 
-Use **Turtle** for keyboard drawing and guided step-by-step learning, **NetBrick** for deep-learning model learning, **OSLab** for 408 operating-systems experiments, or load Python code for analysis, Tracer, and terminal execution. The built-in sample is editable as a temporary copy and resets when reloaded. Native and library APIs are available from the `API 文档 ↗` navigation link.
+Use **Turtle** for keyboard drawing and guided step-by-step learning, **NetBrick** for deep-learning model learning, **OSLab** for operating-systems experiments, or load Python code for analysis, Tracer, and terminal execution. The built-in sample is editable as a temporary copy and resets when reloaded. Native and library APIs are available from the `API 文档 ↗` navigation link.
 
 ## Documentation
 

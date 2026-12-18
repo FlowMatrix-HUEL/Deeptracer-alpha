@@ -1,4 +1,4 @@
-# OSLab · 408 操作系统调试模拟器
+# OSLab
 
 OSLab 是集成在 DeepTracer 中的教学用操作系统模拟器，与 Turtle、NetBrick 同级。它把 408 操作系统考纲中的进程/中断、调度、内存、文件、I/O、死锁与银行家算法做成**可单步、可观测、可做对比实验**的调试台。
 
@@ -11,7 +11,7 @@ OSLab 是集成在 DeepTracer 中的教学用操作系统模拟器，与 Turtle�
 ## 工作台布局（VS Code 式）
 
 ```text
-┌ 顶部：OSLab 品牌 · t / 调度 / 内存 / 银行家 / 运行状态 · 文件 / 终端 / 控制 折叠开关 ┐
+┌ 顶部：t / 调度 / 内存 / 银行家 / 运行状态 · 文件 / 终端 / 控制 折叠开关 ┐
 ├──────────────┬──────────────────────────────────────────────┬──────────────────────┤
 │ 左侧文件树    │ 中央：CPU 方块 + 连续寄存器阵列               │ 右侧：运行/配置/死锁   │
 │ （可折叠）    │       概览 | 内存 | 死锁 三个主视图           │       检查器（按需）   │
@@ -27,6 +27,8 @@ OSLab 是集成在 DeepTracer 中的教学用操作系统模拟器，与 Turtle�
 - **一键多进程**：右侧“运行”区有“场景”文字入口（调度 / 资源阻塞 / 死锁 / 银行家 / IO），解决单个示例只有一段源码、无法观察调度与阻塞的问题。
 - **寄存器**是连续的 R0~R3 阵列，不占用大量独立面板。
 - **源码编辑在终端里**：输入 `vim [名字]` 打开 Vim 风格编辑器（`i` 插入、`Esc` 普通、`:w` 提交进程、`:wq` 提交并退出、`:q` 退出、`:e 1` 载入样例）。终端使用内联提示符输入（不是独立输入框），支持上下键翻命令历史。
+- **思辨伙伴**：在终端输入 `deeptracer` 直接在底部终端中进入思辨伙伴会话；支持按源码行跳转 / 高亮、把最小示范代码插入 Vim 编辑器（`:q` 关闭编辑器后回到伙伴），以及用独立翻译校验变体源码（不创建进程）。
+- **类 Claude Code 的终端交互**：`Shift+Tab` 循环切换 提问 / 共查 / 反驳 / 复述（输入框旁显示当前模式），`/mode [模式]` 或 `deeptracer [模式]` 可直接指定；`/exit`（或 `/quit`、`Esc`、`Ctrl+D`、空输入连按两次 `Ctrl+C`）退出并回到 Shell；`/help` 查看命令，`/clear` 清空对话。其他工作台（Python / Turtle / NetBrick）的思辨伙伴共用同一套快捷键与命令。
 - **底部终端可调高**：拖动终端面板上边缘调整高度，高度会保存在 localStorage。
 - 左/右/底部三个区域都可以用顶部按钮折叠；布局偏好保存在浏览器 localStorage。
 
@@ -118,7 +120,7 @@ while r0 < 4:
 
 | 分类 | 命令 |
 |---|---|
-| 编辑器 | `vim [名字]`（终端内 Vim） `example 1`（1/2/2b/3/3b/4/5） `clear` |
+| 编辑器 | `vim [名字]`（终端内 Vim） `example 1`（1/2/2b/3/3b/4/5） `deeptracer [模式]`（终端内思辨伙伴） `clear` |
 | 文件 | `ls [路径]` `cd 路径` `mkdir 路径` `rm 路径` `cat 文件` `open 文件 [r\|w\|rw]` `read fd [n]` `write fd 内容` `close fd` `ln 已有文件 新路径` `fcb 文件` `free` `fsalloc contiguous\|indexed` |
 | 进程 | `ps` `pstree` `fork [pid]` `kill pid [信号]` `wait pid` `show pid` `spawn pid [n]` `scenario sched\|resource\|deadlock\|banker\|io` |
 | 调试 | `step [n]` `run [n]` `pause` `bp pid pc` `clearbp [pid] [pc]` `sched fcfs\|sjf\|rr\|priority` `quantum n` |
@@ -237,4 +239,5 @@ while r0 < 4:
 | POST | `/api/oslab/cmd` | `{"line": "run 40"}` 执行 Shell 命令 |
 | POST | `/api/oslab/src` | `{"source": "...", "name": "A", "priority": 5}` 翻译并创建进程 |
 | GET | `/api/oslab/examples` | 内置实验样例 |
+| POST | `/api/oslab/check` | `{"source": "..."}` 只翻译校验源码，不创建进程 |
 | POST | `/api/oslab/compare` | `{"kind": "sched\|replacer", "source": "...", "copies": 2}` 独立内核对比 |

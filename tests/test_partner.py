@@ -98,6 +98,39 @@ def test_stream_partner_falls_back_without_model(tmp_path, monkeypatch):
     assert "fallback" in joined
 
 
+def test_stream_partner_oslab_workbench_falls_back(tmp_path, monkeypatch):
+    _temp_root(tmp_path, monkeypatch)
+    monkeypatch.setattr(session, "get_chat_model", lambda optional=False: None)
+    monkeypatch.setattr(session, "append_thread", lambda turn: None)
+
+    payload = {
+        "workbench": "oslab",
+        "messages": [{"role": "user", "content": "为什么这个进程一直被抢占？"}],
+        "context": {
+            "source": "r0 = 0\nwhile r0 < 4:\n    r0 = r0 + 1\n",
+            "cursor": {"line": 2},
+            "process": {"pid": 1, "pc": 1, "pc_line": 2, "state": "ready"},
+            "ready_queue": [1, 2],
+        },
+    }
+    events = list(session.stream_partner_events(payload))
+    joined = "".join(events)
+
+    assert "event: meta" in joined
+    assert "event: token" in joined
+    assert '"kind": "highlight"' in joined
+    assert "event: done" in joined
+
+
+def test_partner_memory_accepts_oslab_workbench(tmp_path, monkeypatch):
+    _temp_root(tmp_path, monkeypatch)
+    case = memory.save_case(
+        {"title": "RR 时间片", "workbench": "oslab", "conclusion": "拍边界立即调度"}
+    )
+    assert case["workbench"] == "oslab"
+    assert "RR 时间片" in memory.build_memory_context("oslab")
+
+
 def test_partner_memory_endpoint_round_trip(tmp_path, monkeypatch):
     _temp_root(tmp_path, monkeypatch)
     from fastapi.testclient import TestClient

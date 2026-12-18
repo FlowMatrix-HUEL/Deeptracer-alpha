@@ -51,6 +51,15 @@ export function submitSource(payload: {
   });
 }
 
+export function checkSource(
+  source: string,
+): Promise<{ ok: boolean; instructions: number; message: string }> {
+  return request("/api/oslab/check", {
+    method: "POST",
+    body: JSON.stringify({ source }),
+  });
+}
+
 export function fetchExamples(): Promise<{ examples: Example[] }> {
   return request<{ examples: Example[] }>("/api/oslab/examples");
 }

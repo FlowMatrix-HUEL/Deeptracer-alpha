@@ -7,6 +7,7 @@ from typing import Any
 
 from .examples import EXAMPLES
 from .kernel import Kernel, KernelError
+from .translator import TranslateError, translate
 
 SCHED_ALGOS = ["fcfs", "sjf", "rr", "priority"]
 REPLACERS = ["fifo", "lru", "opt"]
@@ -52,6 +53,19 @@ class OSLabService:
 
     def examples(self) -> list[dict[str, Any]]:
         return EXAMPLES
+
+    def check_source(self, source: str) -> dict[str, Any]:
+        if not source.strip():
+            raise KernelError("源码为空")
+        try:
+            instructions = translate(source)
+        except TranslateError as exc:
+            raise KernelError(str(exc)) from exc
+        return {
+            "ok": True,
+            "instructions": len(instructions),
+            "message": f"翻译通过：{len(instructions)} 条 IR 指令",
+        }
 
     # ------------------------------------------------------------------
     # 对比实验：每次使用全新的内核实例，避免污染当前调试现场
